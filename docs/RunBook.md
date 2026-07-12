@@ -32,7 +32,7 @@ dotnet test .\ElBruno.LLMProxies.slnx -c Debug
 
 ## Run entire stack (Aspire)
 
-`lite` mode (default, no container runtime required):
+`lite` mode (default, no container runtime required). Proxies export traces to Aspire Dashboard and directly to `Analytics.Api` OTLP ingestion:
 
 ```powershell
 aspire start --apphost .\src\AppHost\AppHost.csproj --non-interactive
@@ -71,8 +71,20 @@ dotnet run
    - `GET http://localhost:5110/usage/summary?fromUtc=<iso>&toUtc=<iso>`
    - Confirm event count/tokens increase.
 
+## Verify no-Docker usage analytics (lite mode)
+
+1. Start AppHost in lite mode:
+   - `aspire start --apphost .\src\AppHost\AppHost.csproj --non-interactive`
+2. Send one or more chat requests through any proxy (`5099`, `5100`, `5101`).
+3. Verify traces in Aspire Dashboard:
+   - Open Traces view and confirm GenAI spans include `gen_ai.usage.*`.
+4. Verify analytics ingestion:
+   - `GET http://localhost:5110/usage/summary?fromUtc=<iso>&toUtc=<iso>`
+   - Confirm event count/tokens increase without an `otel-collector` resource.
+
 ## OTLP endpoints and protocols
 
+- In lite mode, proxies keep Aspire OTLP export behavior and additionally export traces directly to `ANALYTICS_OTLP_HTTP_ENDPOINT` (`/v1/traces`) using OTLP HTTP/protobuf.
 - In full mode, proxies and Analytics.Api export telemetry to Collector using `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`.
 - In full mode, Collector exports to Aspire Dashboard using the runtime endpoint and API key injected by AppHost's `WithOtlpExporter`.
 - In full mode, Collector exports traces to the Aspire-resolved Analytics.Api endpoint using OTLP HTTP/protobuf (`otlphttp` exporter to `/v1/traces`).
@@ -82,6 +94,9 @@ dotnet run
 
 - **No traces in Dashboard + no analytics events**
   - Check `otel-collector` resource is running in Aspire and config mount path exists.
+- **Traces visible in Dashboard but not in Analytics.Api (lite mode)**
+  - Confirm proxies received `ANALYTICS_OTLP_HTTP_ENDPOINT` in Aspire resource environment.
+  - Confirm `Analytics.Api` is running and `POST /v1/traces` receives `application/x-protobuf`.
 - **Traces visible in Dashboard but not in Analytics.Api**
   - Inspect the `otel-collector` environment in Aspire and confirm `ANALYTICS_OTLP_HTTP_ENDPOINT` resolves to the `analytics-api` resource.
   - Check `POST /v1/traces` receives `application/x-protobuf`.

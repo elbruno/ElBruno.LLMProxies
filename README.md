@@ -49,9 +49,16 @@ dotnet test .\ElBruno.LLMProxies.slnx -c Debug
 
 ## Run with Aspire
 
-`lite` mode (default, no collector container):
+`lite` mode (default, no collector container, no Docker/Podman required). In this mode, proxies send usage traces directly to `Analytics.Api`:
 
 ```powershell
+aspire start --apphost .\src\AppHost\AppHost.csproj --non-interactive
+```
+
+If you previously set full mode in your shell, clear it first:
+
+```powershell
+Remove-Item Env:\Parameters__TelemetryMode -ErrorAction SilentlyContinue
 aspire start --apphost .\src\AppHost\AppHost.csproj --non-interactive
 ```
 

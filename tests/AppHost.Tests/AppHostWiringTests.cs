@@ -44,6 +44,17 @@ public sealed class AppHostWiringTests
     }
 
     [Fact]
+    public void AppHostSource_WiresLiteModeProxiesToAnalyticsOtlpEndpoint()
+    {
+        var appHostSourcePath = Path.Combine(GetRepositoryRoot(), "src", "AppHost", "AppHost.cs");
+        var source = File.ReadAllText(appHostSourcePath);
+
+        var analyticsEndpointWiring = "WithEnvironment(\"ANALYTICS_OTLP_HTTP_ENDPOINT\", analyticsApi.GetEndpoint(\"http\"))";
+        Assert.Equal(4, CountOccurrences(source, analyticsEndpointWiring));
+        Assert.Contains(".WaitFor(analyticsApi);", source);
+    }
+
+    [Fact]
     public void AppHostSource_StillSupportsFullCollectorWiring()
     {
         var appHostSourcePath = Path.Combine(GetRepositoryRoot(), "src", "AppHost", "AppHost.cs");
@@ -72,6 +83,26 @@ public sealed class AppHostWiringTests
         var source = File.ReadAllText(extensionsPath);
 
         Assert.Contains("StartsWithSegments(\"/v1/traces\")", source);
+        Assert.Contains("ANALYTICS_OTLP_HTTP_ENDPOINT", source);
+        Assert.Contains("ResolveAnalyticsOtlpTracesEndpoint", source);
+        Assert.Contains("OtlpExportProtocol.HttpProtobuf", source);
+    }
+
+    static int CountOccurrences(string source, string value)
+    {
+        var count = 0;
+        var offset = 0;
+        while (true)
+        {
+            var foundAt = source.IndexOf(value, offset, StringComparison.Ordinal);
+            if (foundAt < 0)
+                break;
+
+            count++;
+            offset = foundAt + value.Length;
+        }
+
+        return count;
     }
 
     private static string GetRepositoryRoot()

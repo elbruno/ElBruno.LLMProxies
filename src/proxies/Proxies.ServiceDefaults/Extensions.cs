@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
@@ -17,7 +19,7 @@ namespace Microsoft.Extensions.Hosting;
 //    • OpenTelemetry traces  (ASP.NET Core + HttpClient + custom LLM spans)
 //    • OpenTelemetry metrics (ASP.NET Core + HttpClient + .NET Runtime)
 //    • OpenTelemetry logs    (structured, formatted)
-//    • OTLP export           (only when Aspire injects OTEL_EXPORTER_OTLP_ENDPOINT)
+//    • OTLP export           (Aspire dashboard, and optional direct analytics traces path)
 //    • Health check service  (Aspire reads /health for the Resources tab)
 //
 //  DELIBERATELY NOT included:
@@ -45,11 +47,25 @@ public static class ProxiesServiceDefaultsExtensions
     static TBuilder ConfigureProxiesOpenTelemetry<TBuilder>(this TBuilder builder)
         where TBuilder : IHostApplicationBuilder
     {
+        var dashboardOtlpEndpoint = builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"];
+        var hasDashboardExporter = !string.IsNullOrWhiteSpace(dashboardOtlpEndpoint);
+
+        var analyticsOtlpEndpoint = builder.Configuration["ANALYTICS_OTLP_HTTP_ENDPOINT"];
+        var hasAnalyticsExporter = !string.IsNullOrWhiteSpace(analyticsOtlpEndpoint);
+        var analyticsTracesEndpoint = hasAnalyticsExporter
+            ? ResolveAnalyticsOtlpTracesEndpoint(analyticsOtlpEndpoint!)
+            : null;
+
         // Structured logs → Aspire dashboard "Console" and "Structured" tabs.
         builder.Logging.AddOpenTelemetry(logging =>
         {
             logging.IncludeFormattedMessage = true; // values substituted into {placeholders}
             logging.IncludeScopes           = true;
+
+            if (hasDashboardExporter)
+            {
+                logging.AddOtlpExporter();
+            }
         });
 
         builder.Services.AddOpenTelemetry()
@@ -60,6 +76,11 @@ public static class ProxiesServiceDefaultsExtensions
                     .AddHttpClientInstrumentation()  // upstream call durations (→ Ollama/Azure/SDK)
                     .AddRuntimeInstrumentation()     // GC, thread pool, heap — Aspire Metrics tab
                     .AddMeter(LlmActivity.MeterName);
+
+                if (hasDashboardExporter)
+                {
+                    metrics.AddOtlpExporter();
+                }
             })
             .WithTracing(tracing =>
             {
@@ -80,13 +101,40 @@ public static class ProxiesServiceDefaultsExtensions
                             && ctx.Request.Path != "/";
                     })
                     .AddHttpClientInstrumentation(); // one span per upstream HTTP call
+
+                // Dashboard traces exporter (Aspire-injected OTLP settings).
+                if (hasDashboardExporter)
+                {
+                    tracing.AddOtlpExporter();
+                }
+
+                // Optional direct analytics OTLP traces export (used by lite mode, no collector).
+                // Keep this traces-only so logs/metrics continue to flow exclusively to dashboard.
+                if (analyticsTracesEndpoint is not null)
+                {
+                tracing.AddOtlpExporter(options =>
+                {
+                    options.Endpoint = analyticsTracesEndpoint;
+                    options.Protocol = OtlpExportProtocol.HttpProtobuf;
+                });
+                }
             });
 
-        // OTLP export — activated only when Aspire injects the endpoint env var.
-        // Running standalone (dotnet run) → env var absent → telemetry stays local.
-        if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
-            builder.Services.AddOpenTelemetry().UseOtlpExporter();
-
         return builder;
+    }
+
+    static Uri ResolveAnalyticsOtlpTracesEndpoint(string configuredEndpoint)
+    {
+        if (!Uri.TryCreate(configuredEndpoint, UriKind.Absolute, out var parsed))
+            throw new InvalidOperationException(
+                $"Invalid ANALYTICS_OTLP_HTTP_ENDPOINT '{configuredEndpoint}'. Expected an absolute http/https URL.");
+
+        if (parsed.AbsolutePath.EndsWith("/v1/traces", StringComparison.OrdinalIgnoreCase))
+            return parsed;
+
+        var uriBuilder = new UriBuilder(parsed);
+        var pathWithoutTrailingSlash = uriBuilder.Path.TrimEnd('/');
+        uriBuilder.Path = $"{pathWithoutTrailingSlash}/v1/traces";
+        return uriBuilder.Uri;
     }
 }

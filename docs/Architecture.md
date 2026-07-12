@@ -13,22 +13,26 @@
 
 ## Aspire telemetry modes
 
-- **`lite` (default):** AppHost orchestrates application resources without the collector container. This mode does not require Docker/Podman.
+- **`lite` (default):** AppHost orchestrates application resources without the collector container. This mode does not require Docker/Podman and sends usage traces directly from proxies to `Analytics.Api`.
 - **`full`:** AppHost also orchestrates `otel-collector` for fan-out telemetry to both Aspire Dashboard and `Analytics.Api`.
 
 ## Usage analytics flow
 
-1. In `full` mode, proxies emit `gen_ai.*` spans once through OTLP HTTP/protobuf (`OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`) to the Collector endpoint.
-2. Collector receives telemetry on:
+1. Proxies emit `gen_ai.*` spans through OTLP HTTP/protobuf (`OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`).
+2. In `lite` mode:
+   - Aspire-provided OTLP settings continue exporting telemetry to the Aspire Dashboard.
+   - AppHost injects `ANALYTICS_OTLP_HTTP_ENDPOINT` into each proxy.
+   - Proxies add a traces-only OTLP HTTP/protobuf exporter to `Analytics.Api` (`/v1/traces`) so usage ingestion works without a collector.
+3. In `full` mode, proxies export once to Collector and collector fans out downstream.
+4. Collector receives telemetry on:
    - `4317` OTLP gRPC
    - `4318` OTLP HTTP/protobuf
-3. In `full` mode, Collector trace pipeline fans out to:
+5. In `full` mode, Collector trace pipeline fans out to:
    - Aspire Dashboard OTLP gRPC. AppHost's `WithOtlpExporter(OtlpProtocol.Grpc)` injects the runtime-assigned, container-reachable dashboard endpoint and the dashboard API key.
    - `Analytics.Api` OTLP HTTP receiver. AppHost injects the `analytics-api` endpoint reference into `ANALYTICS_OTLP_HTTP_ENDPOINT`, so container/host addressing is resolved by Aspire.
-4. `Analytics.Api` ingests `/v1/traces` OTLP payloads, maps completed client/server GenAI spans into usage events, deduplicates by `traceId + spanId`, and stores in SQLite.
-5. `Analytics.Web` queries `Analytics.Api` under `/usage/*` for summaries and pricing cards.
-6. Cost estimation remains cloud-only; local providers (Ollama/Foundry Local) stay token-only.
-7. In `lite` mode, collector fan-out is disabled, so analytics OTLP ingestion from collector is not active.
+6. `Analytics.Api` ingests `/v1/traces` OTLP payloads, maps completed client/server GenAI spans into usage events, deduplicates by `traceId + spanId`, and stores in SQLite.
+7. `Analytics.Web` queries `Analytics.Api` under `/usage/*` for summaries and pricing cards.
+8. Cost estimation remains cloud-only; local providers (Ollama/Foundry Local) stay token-only.
 
 ## Analytics.Api OTLP ingestion behavior
 
