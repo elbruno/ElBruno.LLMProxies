@@ -15,6 +15,20 @@ var otelCollector = useCollector
         .WithEnvironment("ASPIRE_DASHBOARD_OTLP_API_KEY", dashboardOtlpApiKey)
     : null;
 
+var analyticsApi = builder.AddProject<Projects.Analytics_Api>("analytics-api")
+    .WithHttpEndpoint(port: 5110, name: "http");
+if (useCollector)
+{
+    analyticsApi
+        .WithReference(otelCollector!.GetEndpoint("otlp-http"))
+        .WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", otelCollector!.GetEndpoint("otlp-http"))
+        .WithEnvironment("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf")
+        .WaitFor(otelCollector!);
+
+    otelCollector!.WithEnvironment("ANALYTICS_OTLP_HTTP_ENDPOINT", analyticsApi.GetEndpoint("http"));
+}
+var analyticsOtlpHttpEndpoint = analyticsApi.GetEndpoint("http");
+
 var ollamaProxy = builder.AddProject<Projects.OllamaProxy>("ollama-proxy")
     .WithHttpEndpoint(port: 5099, name: "http");
 if (useCollector)
@@ -24,6 +38,14 @@ if (useCollector)
         .WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", otelCollector!.GetEndpoint("otlp-http"))
         .WithEnvironment("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf")
         .WaitFor(otelCollector!);
+}
+else
+{
+    ollamaProxy
+        .WithReference(analyticsOtlpHttpEndpoint)
+        .WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", analyticsOtlpHttpEndpoint)
+        .WithEnvironment("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf")
+        .WaitFor(analyticsApi);
 }
 
 var foundryProxy = builder.AddProject<Projects.FoundryProxy>("foundry-proxy")
@@ -36,6 +58,14 @@ if (useCollector)
         .WithEnvironment("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf")
         .WaitFor(otelCollector!);
 }
+else
+{
+    foundryProxy
+        .WithReference(analyticsOtlpHttpEndpoint)
+        .WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", analyticsOtlpHttpEndpoint)
+        .WithEnvironment("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf")
+        .WaitFor(analyticsApi);
+}
 
 var foundryLocalProxy = builder.AddProject<Projects.FoundryLocalProxy>("foundry-local-proxy")
     .WithHttpEndpoint(port: 5101, name: "http");
@@ -47,18 +77,13 @@ if (useCollector)
         .WithEnvironment("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf")
         .WaitFor(otelCollector!);
 }
-
-var analyticsApi = builder.AddProject<Projects.Analytics_Api>("analytics-api")
-    .WithHttpEndpoint(port: 5110, name: "http");
-if (useCollector)
+else
 {
-    analyticsApi
-        .WithReference(otelCollector!.GetEndpoint("otlp-http"))
-        .WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", otelCollector!.GetEndpoint("otlp-http"))
+    foundryLocalProxy
+        .WithReference(analyticsOtlpHttpEndpoint)
+        .WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", analyticsOtlpHttpEndpoint)
         .WithEnvironment("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf")
-        .WaitFor(otelCollector!);
-
-    otelCollector!.WithEnvironment("ANALYTICS_OTLP_HTTP_ENDPOINT", analyticsApi.GetEndpoint("http"));
+        .WaitFor(analyticsApi);
 }
 
 var analyticsWeb = builder.AddProject<Projects.Analytics_Web>("analytics-web")
