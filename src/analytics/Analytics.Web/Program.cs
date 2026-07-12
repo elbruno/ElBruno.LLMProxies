@@ -8,6 +8,7 @@ builder.AddProxiesServiceDefaults();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddScoped<DashboardSettingsState>();
 
 builder.Services.AddHttpClient<IUsageTelemetryApiClient, UsageTelemetryApiClient>((serviceProvider, client) =>
 {

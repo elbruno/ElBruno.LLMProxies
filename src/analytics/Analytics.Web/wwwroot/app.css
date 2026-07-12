@@ -71,10 +71,22 @@ label {
     gap: 0.3rem;
 }
 
+.checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
 input {
     padding: 0.45rem 0.55rem;
     border: 1px solid #cbd5e1;
     border-radius: 0.35rem;
+}
+
+.checkbox-row input[type="checkbox"] {
+    width: 1.1rem;
+    height: 1.1rem;
+    padding: 0;
 }
 
 button {

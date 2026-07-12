@@ -1,18 +1,36 @@
 @page "/"
 @page "/usage-analytics"
 @inject IUsageTelemetryApiClient Api
+@inject DashboardSettingsState Settings
 @implements IAsyncDisposable
 
-<PageTitle>Usage Analytics</PageTitle>
+<PageTitle>Current Events</PageTitle>
 
 <section class="page-header">
     <div>
-        <h1>Usage Analytics</h1>
-        <p class="muted">Token usage across Foundry, Ollama, and Foundry Local with estimate-only USD for cloud rows.</p>
+        <h1>Current Events</h1>
+        <p class="muted">Live usage telemetry across Foundry, Ollama, and Foundry Local.</p>
     </div>
     <div class="header-actions">
-        <button type="button" @onclick="RefreshAsync" disabled="@_isLoading">Refresh</button>
+        <button type="button" @onclick="RefreshAsync" disabled="@_isLoading">Refresh now</button>
     </div>
+</section>
+
+<section class="card" aria-labelledby="auto-refresh-heading">
+    <div class="page-header">
+        <div>
+            <h2 id="auto-refresh-heading">Auto-refresh</h2>
+            <p class="muted">Automatic refresh keeps this page accurate with the latest events.</p>
+        </div>
+        <span class="status-pill @(Settings.AutoRefreshEnabled ? "status-good" : "status-neutral")">
+            @(Settings.AutoRefreshEnabled ? $"Enabled ({Settings.AutoRefreshIntervalSeconds}s)" : "Disabled")
+        </span>
+    </div>
+    <p>
+        Last refreshed:
+        <strong>@(_lastSuccessfulRefreshUtc is null ? "never" : FormatUtc(_lastSuccessfulRefreshUtc.Value))</strong>
+    </p>
+    <p class="muted">Change auto-refresh behavior in <a href="/settings">Settings</a>.</p>
 </section>
 
 <section class="controls card" aria-labelledby="window-heading">
@@ -187,88 +205,49 @@ else
     }
 }
 
-<section class="card" aria-labelledby="pricing-heading">
-    <div class="page-header">
-        <div>
-            <h2 id="pricing-heading">Pricing catalog snapshot</h2>
-            <p class="muted">Foundry Models token rates from the Azure Retail Prices API. Manual overrides keep precedence.</p>
-        </div>
-        <button type="button"
-                @onclick="RefreshAzureRetailPricingAsync"
-                disabled="@(_isLoading || _isPricingRefreshRunning)">
-            @(_isPricingRefreshRunning ? "Refreshing Azure prices…" : "Refresh Azure Retail Prices")
-        </button>
-    </div>
-
-    @if (!string.IsNullOrWhiteSpace(_pricingRefreshStatus))
-    {
-        <p class="@(_pricingRefreshFailed ? "warning-text" : "status-good")"
-           role="@(_pricingRefreshFailed ? "alert" : "status")"
-           aria-live="polite">
-            @_pricingRefreshStatus
-        </p>
-    }
-
-    @if (!string.IsNullOrWhiteSpace(_pricingError))
-    {
-        <p class="warning-text">@_pricingError</p>
-    }
-    else if (_pricingCards.Count == 0)
-    {
-        <p class="muted">No pricing cards are configured for this window.</p>
-    }
-    else
-    {
-        <p class="muted">@_pricingCards.Count pricing cards loaded (@_pricingCards.Count(card => card.IsOverride) overrides).</p>
-        <table>
-            <thead>
-                <tr>
-                    <th scope="col">Provider</th>
-                    <th scope="col">Model</th>
-                    <th scope="col">Operation</th>
-                    <th scope="col">Input / 1M</th>
-                    <th scope="col">Output / 1M</th>
-                    <th scope="col">Source</th>
-                    <th scope="col">Effective</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var card in _pricingCards.OrderBy(card => card.Provider).ThenBy(card => card.Model))
-                {
-                    <tr>
-                        <td>@card.Provider</td>
-                        <td>@card.Model</td>
-                        <td>@card.Operation</td>
-                        <td>@FormatUsd(card.InputUsdPer1MToken)</td>
-                        <td>@FormatUsd(card.OutputUsdPer1MToken)</td>
-                        <td>@card.SourceType</td>
-                        <td>@FormatUtc(card.EffectiveFromUtc)</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    }
-</section>
-
 @code {
     private readonly CancellationTokenSource _refreshCancellation = new();
     private AnalyticsTimeWindowPreset _preset = AnalyticsTimeWindowPreset.Last24Hours;
     private DateTime _customFromLocal = DateTime.Now.AddDays(-1);
     private DateTime _customToLocal = DateTime.Now;
     private UsageTelemetrySummaryResponse? _summary;
-    private IReadOnlyList<UsagePricingCardResponse> _pricingCards = [];
     private string? _summaryError;
-    private string? _pricingError;
-    private bool _isLoading = true;
-    private bool _isPricingRefreshRunning;
-    private bool _pricingRefreshFailed;
-    private string? _pricingRefreshStatus;
+    private bool _isLoading;
+    private bool _isRefreshing;
     private DateTimeOffset? _lastSuccessfulRefreshUtc;
     private string _summaryWindowLabel = "Last 24 hours";
+    private Task? _autoRefreshLoopTask;
 
     protected override async Task OnInitializedAsync()
     {
         await RefreshAsync();
+        _autoRefreshLoopTask = Task.Run(AutoRefreshLoopAsync);
+    }
+
+    private async Task AutoRefreshLoopAsync()
+    {
+        while (!_refreshCancellation.IsCancellationRequested)
+        {
+            var delay = Settings.AutoRefreshEnabled
+                ? TimeSpan.FromSeconds(Settings.AutoRefreshIntervalSeconds)
+                : TimeSpan.FromSeconds(1);
+
+            try
+            {
+                await Task.Delay(delay, _refreshCancellation.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            if (!Settings.AutoRefreshEnabled)
+            {
+                continue;
+            }
+
+            await InvokeAsync(RefreshAsync);
+        }
     }
 
     private async Task SetPresetAsync(AnalyticsTimeWindowPreset preset)
@@ -282,42 +261,24 @@ else
 
     private async Task RefreshAsync()
     {
+        if (_isRefreshing)
+        {
+            return;
+        }
+
+        _isRefreshing = true;
         _isLoading = true;
         _summaryError = null;
-        _pricingError = null;
         StateHasChanged();
 
         var (fromUtc, toUtc) = ResolveWindow();
         _summaryWindowLabel = $"{FormatUtc(fromUtc)} → {FormatUtc(toUtc)}";
 
-        Task<UsageTelemetrySummaryResponse>? summaryTask = null;
-        Task<IReadOnlyList<UsagePricingCardResponse>>? pricingTask = null;
-
         try
-        {
-            summaryTask = Api.GetSummaryAsync(fromUtc, toUtc, _refreshCancellation.Token);
-        }
-        catch (Exception exception)
-        {
-            _summary = null;
-            _summaryError = $"Could not load usage summary: {exception.Message}";
-        }
-
-        try
-        {
-            pricingTask = Api.GetPricingCardsAsync(_refreshCancellation.Token);
-        }
-        catch (Exception exception)
-        {
-            _pricingCards = [];
-            _pricingError = $"Could not load pricing cards: {exception.Message}";
-        }
-
-        if (summaryTask is not null)
         {
             try
             {
-                _summary = await summaryTask;
+                _summary = await Api.GetSummaryAsync(fromUtc, toUtc, _refreshCancellation.Token);
                 _lastSuccessfulRefreshUtc = DateTimeOffset.UtcNow;
             }
             catch (Exception exception)
@@ -326,47 +287,10 @@ else
                 _summaryError = $"Could not load usage summary: {exception.Message}";
             }
         }
-
-        if (pricingTask is not null)
-        {
-            try
-            {
-                _pricingCards = await pricingTask;
-            }
-            catch (Exception exception)
-            {
-                _pricingCards = [];
-                _pricingError = $"Could not load pricing cards: {exception.Message}";
-            }
-        }
-
-        _isLoading = false;
-        await InvokeAsync(StateHasChanged);
-    }
-
-    private async Task RefreshAzureRetailPricingAsync()
-    {
-        _isPricingRefreshRunning = true;
-        _pricingRefreshFailed = false;
-        _pricingRefreshStatus = "Refreshing Foundry Models prices from Azure…";
-        await InvokeAsync(StateHasChanged);
-
-        try
-        {
-            var result = await Api.RefreshAzureRetailPricingAsync(_refreshCancellation.Token);
-            _pricingRefreshStatus = result.ChangedRows == 0
-                ? $"Azure refresh completed, but no complete input/output pricing cards changed. Parsed {result.ParsedRows} rows and skipped {result.SkippedRows}."
-                : $"Azure refresh completed. Updated {result.ChangedRows} pricing cards from {result.ParsedRows} parsed rows; {result.SkippedRows} rows were skipped.";
-            await RefreshAsync();
-        }
-        catch (Exception exception)
-        {
-            _pricingRefreshFailed = true;
-            _pricingRefreshStatus = $"Azure pricing refresh failed: {exception.Message}";
-        }
         finally
         {
-            _isPricingRefreshRunning = false;
+            _isLoading = false;
+            _isRefreshing = false;
             await InvokeAsync(StateHasChanged);
         }
     }
@@ -508,8 +432,18 @@ else
     public async ValueTask DisposeAsync()
     {
         _refreshCancellation.Cancel();
+        if (_autoRefreshLoopTask is not null)
+        {
+            try
+            {
+                await _autoRefreshLoopTask;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
         _refreshCancellation.Dispose();
-        await Task.CompletedTask;
     }
 
     private sealed record ProxyGroupView(string Proxy, IReadOnlyList<UsageTelemetrySummaryRowResponse> Rows, long TotalTokens)
@@ -521,6 +455,7 @@ else
             "FoundryLocalProxy" => "Foundry Local",
             _ => Proxy
         };
+
         public int RowCount => Rows.Count;
     }
 }

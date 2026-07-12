@@ -1,0 +1,155 @@
+@page "/prices"
+@inject IUsageTelemetryApiClient Api
+@implements IAsyncDisposable
+
+<PageTitle>Azure Model Prices</PageTitle>
+
+<section class="page-header">
+    <div>
+        <h1>Azure Model Prices</h1>
+        <p class="muted">Foundry Models token rates sourced from Azure Retail Prices.</p>
+    </div>
+    <div class="header-actions">
+        <button type="button" @onclick="LoadPricingCardsAsync" disabled="@_isLoading">Reload prices</button>
+    </div>
+</section>
+
+<section class="card" aria-labelledby="pricing-heading">
+    <div class="page-header">
+        <div>
+            <h2 id="pricing-heading">Pricing catalog snapshot</h2>
+            <p class="muted">Manual overrides keep precedence over Azure retail rates.</p>
+        </div>
+        <button type="button"
+                @onclick="RefreshAzureRetailPricingAsync"
+                disabled="@(_isLoading || _isPricingRefreshRunning)">
+            @(_isPricingRefreshRunning ? "Refreshing Azure prices..." : "Refresh Azure Retail Prices")
+        </button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_pricingRefreshStatus))
+    {
+        <p class="@(_pricingRefreshFailed ? "warning-text" : "status-good")"
+           role="@(_pricingRefreshFailed ? "alert" : "status")"
+           aria-live="polite">
+            @_pricingRefreshStatus
+        </p>
+    }
+
+    @if (_isLoading)
+    {
+        <p>Loading pricing cards...</p>
+    }
+    else if (!string.IsNullOrWhiteSpace(_pricingError))
+    {
+        <p class="warning-text">@_pricingError</p>
+    }
+    else if (_pricingCards.Count == 0)
+    {
+        <p class="muted">No pricing cards are configured.</p>
+    }
+    else
+    {
+        <p class="muted">@_pricingCards.Count pricing cards loaded (@_pricingCards.Count(card => card.IsOverride) overrides).</p>
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Provider</th>
+                    <th scope="col">Model</th>
+                    <th scope="col">Operation</th>
+                    <th scope="col">Input / 1M</th>
+                    <th scope="col">Output / 1M</th>
+                    <th scope="col">Source</th>
+                    <th scope="col">Effective</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var card in _pricingCards.OrderBy(card => card.Provider).ThenBy(card => card.Model))
+                {
+                    <tr>
+                        <td>@card.Provider</td>
+                        <td>@card.Model</td>
+                        <td>@card.Operation</td>
+                        <td>@FormatUsd(card.InputUsdPer1MToken)</td>
+                        <td>@FormatUsd(card.OutputUsdPer1MToken)</td>
+                        <td>@card.SourceType</td>
+                        <td>@FormatUtc(card.EffectiveFromUtc)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@code {
+    private readonly CancellationTokenSource _refreshCancellation = new();
+    private IReadOnlyList<UsagePricingCardResponse> _pricingCards = [];
+    private string? _pricingError;
+    private bool _isLoading = true;
+    private bool _isPricingRefreshRunning;
+    private bool _pricingRefreshFailed;
+    private string? _pricingRefreshStatus;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPricingCardsAsync();
+    }
+
+    private async Task LoadPricingCardsAsync()
+    {
+        _isLoading = true;
+        _pricingError = null;
+        StateHasChanged();
+
+        try
+        {
+            _pricingCards = await Api.GetPricingCardsAsync(_refreshCancellation.Token);
+        }
+        catch (Exception exception)
+        {
+            _pricingCards = [];
+            _pricingError = $"Could not load pricing cards: {exception.Message}";
+        }
+
+        _isLoading = false;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RefreshAzureRetailPricingAsync()
+    {
+        _isPricingRefreshRunning = true;
+        _pricingRefreshFailed = false;
+        _pricingRefreshStatus = "Refreshing Foundry Models prices from Azure...";
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var result = await Api.RefreshAzureRetailPricingAsync(_refreshCancellation.Token);
+            _pricingRefreshStatus = result.ChangedRows == 0
+                ? $"Azure refresh completed, but no complete input/output pricing cards changed. Parsed {result.ParsedRows} rows and skipped {result.SkippedRows}."
+                : $"Azure refresh completed. Updated {result.ChangedRows} pricing cards from {result.ParsedRows} parsed rows; {result.SkippedRows} rows were skipped.";
+            await LoadPricingCardsAsync();
+        }
+        catch (Exception exception)
+        {
+            _pricingRefreshFailed = true;
+            _pricingRefreshStatus = $"Azure pricing refresh failed: {exception.Message}";
+        }
+        finally
+        {
+            _isPricingRefreshRunning = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private static string FormatUsd(double value) => value.ToString("C4", CultureInfo.GetCultureInfo("en-US"));
+
+    private static string FormatUtc(DateTimeOffset value) => value.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture);
+
+    public ValueTask DisposeAsync()
+    {
+        _refreshCancellation.Cancel();
+        _refreshCancellation.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}
