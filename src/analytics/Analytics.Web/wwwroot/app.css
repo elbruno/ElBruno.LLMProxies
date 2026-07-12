@@ -32,6 +32,53 @@ h1, h2, h3 {
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
+.focus-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 1rem;
+    margin-top: 1rem;
+    align-items: stretch;
+}
+
+.focus-card {
+    margin-top: 0;
+    border-color: #93c5fd;
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.08);
+}
+
+.current-usage-card {
+    background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
+}
+
+.snapshot-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 0.75rem;
+}
+
+.snapshot-label {
+    margin: 0;
+    color: #64748b;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+.snapshot-value {
+    margin: 0.2rem 0 0;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.usage-refresh-label {
+    margin-top: 0.85rem;
+}
+
+.secondary-card {
+    margin-top: 1rem;
+}
+
 .summary-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -169,6 +216,10 @@ button:disabled {
 }
 
 @media (max-width: 900px) {
+    .focus-grid {
+        grid-template-columns: 1fr;
+    }
+
     .page-header {
         align-items: stretch;
     }

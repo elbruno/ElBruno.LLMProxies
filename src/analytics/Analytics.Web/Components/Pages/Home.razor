@@ -16,56 +16,77 @@
     </div>
 </section>
 
-<section class="card" aria-labelledby="auto-refresh-heading">
-    <div class="page-header">
-        <div>
-            <h2 id="auto-refresh-heading">Auto-refresh</h2>
-            <p class="muted">Automatic refresh keeps this page accurate with the latest events.</p>
+<section class="focus-grid" aria-label="Current window and usage">
+    <section class="controls card focus-card" aria-labelledby="window-heading">
+        <div class="page-header">
+            <div>
+                <h2 id="window-heading">Current window</h2>
+                <p class="muted">Pick the range you want to inspect right now.</p>
+            </div>
         </div>
-        <span class="status-pill @(Settings.AutoRefreshEnabled ? "status-good" : "status-neutral")">
-            @(Settings.AutoRefreshEnabled ? $"Enabled ({Settings.AutoRefreshIntervalSeconds}s)" : "Disabled")
-        </span>
-    </div>
-    <p>
-        Last refreshed:
-        <strong>@(_lastSuccessfulRefreshUtc is null ? "never" : FormatUtc(_lastSuccessfulRefreshUtc.Value))</strong>
-    </p>
-    <p class="muted">Change auto-refresh behavior in <a href="/settings">Settings</a>.</p>
-</section>
 
-<section class="controls card" aria-labelledby="window-heading">
-    <div class="page-header">
-        <div>
-            <h2 id="window-heading">Time window</h2>
-            <p class="muted">Pick a preset or enter a custom UTC range.</p>
+        <div class="window-buttons" role="tablist" aria-label="Time window presets">
+            <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.LastHour)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.LastHour)">Last hour</button>
+            <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.Last24Hours)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.Last24Hours)">Last 24 hours</button>
+            <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.Last7Days)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.Last7Days)">Last 7 days</button>
+            <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.Custom)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.Custom)">Custom</button>
         </div>
-    </div>
 
-    <div class="window-buttons" role="tablist" aria-label="Time window presets">
-        <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.LastHour)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.LastHour)">Last hour</button>
-        <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.Last24Hours)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.Last24Hours)">Last 24 hours</button>
-        <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.Last7Days)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.Last7Days)">Last 7 days</button>
-        <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.Custom)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.Custom)">Custom</button>
-    </div>
+        @if (_preset == AnalyticsTimeWindowPreset.Custom)
+        {
+            <div class="form-grid" style="margin-top: 1rem;">
+                <label>
+                    Start (local time)
+                    <input type="datetime-local" @bind="_customFromLocal" />
+                </label>
+                <label>
+                    End (local time)
+                    <input type="datetime-local" @bind="_customToLocal" />
+                </label>
+            </div>
+            <button type="button" @onclick="RefreshAsync" disabled="@_isLoading">Apply custom range</button>
+        }
+        else
+        {
+            <p class="muted">Selected range: @_summaryWindowLabel</p>
+        }
+    </section>
 
-    @if (_preset == AnalyticsTimeWindowPreset.Custom)
-    {
-        <div class="form-grid" style="margin-top: 1rem;">
-            <label>
-                Start (local time)
-                <input type="datetime-local" @bind="_customFromLocal" />
-            </label>
-            <label>
-                End (local time)
-                <input type="datetime-local" @bind="_customToLocal" />
-            </label>
+    <section class="card current-usage-card focus-card" aria-labelledby="current-usage-heading">
+        <div class="page-header">
+            <div>
+                <h2 id="current-usage-heading">Current usage</h2>
+                <p class="muted">Totals for the selected window.</p>
+            </div>
+            <span class="status-pill @FreshnessClass()">@FreshnessLabel()</span>
         </div>
-        <button type="button" @onclick="RefreshAsync" disabled="@_isLoading">Apply custom range</button>
-    }
-    else
-    {
-        <p class="muted">Current range: @_summaryWindowLabel</p>
-    }
+
+        @if (_summary is null)
+        {
+            <p class="muted">Usage totals will appear after the first successful refresh.</p>
+        }
+        else
+        {
+            <div class="snapshot-metrics">
+                <article>
+                    <p class="snapshot-label">Events</p>
+                    <p class="snapshot-value">@_summary.EventCount</p>
+                </article>
+                <article>
+                    <p class="snapshot-label">Total tokens</p>
+                    <p class="snapshot-value">@FormatLong(_summary.TotalTokens)</p>
+                </article>
+                <article>
+                    <p class="snapshot-label">Estimated USD</p>
+                    <p class="snapshot-value">@FormatUsd(_summary.EstimatedUsdTotal)</p>
+                </article>
+            </div>
+        }
+        <p class="muted usage-refresh-label">
+            Last refreshed:
+            <strong>@(_lastSuccessfulRefreshUtc is null ? "never" : FormatUtc(_lastSuccessfulRefreshUtc.Value))</strong>
+        </p>
+    </section>
 </section>
 
 @if (_isLoading)
@@ -204,6 +225,19 @@ else
         </section>
     }
 }
+
+<section class="card secondary-card" aria-labelledby="auto-refresh-heading">
+    <div class="page-header">
+        <div>
+            <h2 id="auto-refresh-heading">Auto-refresh</h2>
+            <p class="muted">Automatic refresh keeps this page accurate with the latest events.</p>
+        </div>
+        <span class="status-pill @(Settings.AutoRefreshEnabled ? "status-good" : "status-neutral")">
+            @(Settings.AutoRefreshEnabled ? $"Enabled ({Settings.AutoRefreshIntervalSeconds}s)" : "Disabled")
+        </span>
+    </div>
+    <p class="muted">Change auto-refresh behavior in <a href="/settings">Settings</a>.</p>
+</section>
 
 @code {
     private readonly CancellationTokenSource _refreshCancellation = new();

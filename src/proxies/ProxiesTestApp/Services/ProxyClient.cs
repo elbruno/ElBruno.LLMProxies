@@ -18,6 +18,8 @@ public sealed record ModelsResult(bool Ok, IReadOnlyList<string> Models, string?
 
 public sealed class ProxyClient(IHttpClientFactory factory)
 {
+    private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(5);
+
     // -----------------------------------------------------------------------
     // Health
     // -----------------------------------------------------------------------
@@ -27,7 +29,9 @@ public sealed class ProxyClient(IHttpClientFactory factory)
         try
         {
             var client = factory.CreateClient(proxyName);
-            var json   = await client.GetFromJsonAsync<JsonObject>("/health", ct);
+            using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            probeCts.CancelAfter(ProbeTimeout);
+            var json = await client.GetFromJsonAsync<JsonObject>("/health", probeCts.Token);
             sw.Stop();
             return new HealthResult(
                 Ok: json?["status"]?.GetValue<string>() == "ok",
@@ -50,7 +54,9 @@ public sealed class ProxyClient(IHttpClientFactory factory)
         try
         {
             var client = factory.CreateClient(proxyName);
-            var json   = await client.GetFromJsonAsync<JsonObject>("/v1/models", ct);
+            using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            probeCts.CancelAfter(ProbeTimeout);
+            var json = await client.GetFromJsonAsync<JsonObject>("/v1/models", probeCts.Token);
             var items  = json?["data"]?.AsArray()
                              .Select(m => new ModelInfo(
                                  Id:     m?["id"]?.GetValue<string>() ?? "",
@@ -126,9 +132,46 @@ public sealed class ProxyClient(IHttpClientFactory factory)
             try   { line = await reader.ReadLineAsync(ct); }
             catch { break; }
             if (line is null) break;
-            if (!line.StartsWith("data: ") || line == "data: [DONE]") continue;
-            var delta = JsonNode.Parse(line[6..])?["choices"]?[0]?["delta"]?["content"]?.GetValue<string>();
-            if (delta is not null) yield return delta;
+            if (!line.StartsWith("data: ")) continue;
+
+            var payload = line[6..];
+            if (payload == "[DONE]") break;
+
+            JsonNode? json;
+            try { json = JsonNode.Parse(payload); }
+            catch { continue; }
+
+            // Some chunks (prompt filters / usage) contain choices: [].
+            var choices = json?["choices"] as JsonArray;
+            if (choices is null || choices.Count == 0) continue;
+
+            var contentNode = choices[0]?["delta"]?["content"];
+            if (contentNode is null) continue;
+
+            if (contentNode is JsonValue contentValue)
+            {
+                if (contentValue.TryGetValue<string>(out var text) && !string.IsNullOrEmpty(text))
+                    yield return text;
+                continue;
+            }
+
+            // Newer OpenAI-compatible streams may emit content as an array of parts.
+            if (contentNode is JsonArray contentParts)
+            {
+                foreach (var part in contentParts)
+                {
+                    if (part is JsonValue partValue)
+                    {
+                        if (partValue.TryGetValue<string>(out var text) && !string.IsNullOrEmpty(text))
+                            yield return text;
+                        continue;
+                    }
+
+                    var partText = part?["text"]?.GetValue<string>();
+                    if (!string.IsNullOrEmpty(partText))
+                        yield return partText;
+                }
+            }
         }
     }
 
