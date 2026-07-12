@@ -5,27 +5,29 @@
 
 <PageTitle>Compare — Proxies Test App</PageTitle>
 
-<h4 class="mb-3">⚡ Side-by-Side Comparison</h4>
+<section class="page-hero">
+    <h4>Side-by-side comparison</h4>
+    <p class="subtitle mb-0">Run one prompt against every proxy at once and compare speed, output, and errors in one screen.</p>
+</section>
 
-<div class="row g-2 mb-3 align-items-end">
+<div class="row g-2 mb-3 align-items-end card p-3">
     <div class="col">
         <textarea class="form-control" rows="2"
-                  placeholder="Type a prompt and send to all three proxies simultaneously…"
+                  placeholder="Type one prompt and run it across all proxies..."
                   @bind="_prompt" disabled="@_busy"></textarea>
     </div>
     <div class="col-auto">
         <button class="btn btn-primary" @onclick="CompareAsync"
                 disabled="@(_busy || string.IsNullOrWhiteSpace(_prompt))">
-            @(_busy ? "Running…" : "▶ Send to All")
+            @(_busy ? "Running..." : "Send to all")
         </button>
         <button class="btn btn-outline-secondary ms-1" @onclick="Clear" disabled="@_busy">Clear</button>
     </div>
 </div>
 
-<!-- Optional system prompt -->
-<div class="mb-3">
-    <button class="btn btn-sm btn-link p-0 text-muted" @onclick="() => _showSys = !_showSys">
-        ⚙ System prompt @(_showSys ? "▲" : "▼")
+<div class="card p-3 mb-3">
+    <button class="btn btn-sm btn-link p-0 text-muted text-decoration-none" @onclick="() => _showSys = !_showSys">
+        System prompt @(_showSys ? "▲" : "▼")
     </button>
     @if (_showSys)
     {
@@ -59,7 +61,7 @@
                     }
                     else if (_busy && _inFlight.Contains(p.Name))
                     {
-                        <span class="badge bg-warning text-dark">streaming…</span>
+                        <span class="badge bg-warning text-dark">streaming...</span>
                     }
                 </div>
                 <div class="card-body p-2">

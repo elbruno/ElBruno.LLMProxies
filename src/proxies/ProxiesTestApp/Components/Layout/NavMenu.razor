@@ -1,29 +1,61 @@
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark px-3">
-    <a class="navbar-brand fw-semibold" href="/">🔌 Proxies Test App</a>
+@using Microsoft.JSInterop
+@inject IJSRuntime JsRuntime
+
+<nav class="navbar navbar-expand-lg navbar-dark top-nav px-3">
+    <a class="navbar-brand fw-semibold" href="/">🔌 LLM Proxies UX Hub</a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
         <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse" id="nav">
         <ul class="navbar-nav me-auto">
             <li class="nav-item">
-                <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">🏠 Health</NavLink>
+                <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">Health</NavLink>
             </li>
             <li class="nav-item">
-                <NavLink class="nav-link" href="/chat">💬 Chat</NavLink>
+                <NavLink class="nav-link" href="/chat">Chat</NavLink>
             </li>
             <li class="nav-item">
-                <NavLink class="nav-link" href="/compare">⚡ Compare</NavLink>
+                <NavLink class="nav-link" href="/compare">Compare</NavLink>
             </li>
             <li class="nav-item">
-                <NavLink class="nav-link" href="/models">🗂 Models</NavLink>
+                <NavLink class="nav-link" href="/models">Models</NavLink>
             </li>
             <li class="nav-item">
-                <NavLink class="nav-link" href="/history">📋 History</NavLink>
+                <NavLink class="nav-link" href="/history">History</NavLink>
             </li>
             <li class="nav-item">
-                <NavLink class="nav-link" href="/setup">⚙ Setup</NavLink>
+                <NavLink class="nav-link" href="/setup">VS Code Setup</NavLink>
             </li>
         </ul>
-        <span class="navbar-text text-secondary small">BYOK Proxy Tester</span>
+        <div class="d-flex align-items-center gap-2 ms-auto">
+            <label class="theme-picker-label" for="proxy-theme-picker">Theme</label>
+            <select id="proxy-theme-picker" class="theme-picker" value="@_themeMode" @onchange="OnThemeChangedAsync">
+                <option value="system">System (default)</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+            </select>
+            <span class="navbar-text small">Aspire + VS Code + GitHub Copilot themed</span>
+        </div>
     </div>
 </nav>
+
+@code {
+    private string _themeMode = "system";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        _themeMode = await JsRuntime.InvokeAsync<string>("themeManager.init", "system", "llmproxies.theme");
+        StateHasChanged();
+    }
+
+    private async Task OnThemeChangedAsync(ChangeEventArgs args)
+    {
+        _themeMode = args.Value?.ToString() ?? "system";
+        await JsRuntime.InvokeVoidAsync("themeManager.setTheme", _themeMode, "llmproxies.theme");
+    }
+}

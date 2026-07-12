@@ -4,11 +4,14 @@
 
 <PageTitle>Request History — Proxies Test App</PageTitle>
 
-<div class="d-flex align-items-center mb-3 gap-2">
-    <h4 class="mb-0">Request History</h4>
-    <span class="badge bg-secondary ms-2">@HistorySvc.Count requests</span>
-    <button class="btn btn-sm btn-outline-danger ms-auto" @onclick="Clear">🗑 Clear</button>
-</div>
+<section class="page-hero d-flex align-items-center gap-2 flex-wrap">
+    <div>
+        <h4 class="mb-0">Request history</h4>
+        <p class="subtitle mb-0">Recent test traffic across all proxies with latency and token estimates.</p>
+    </div>
+    <span class="badge bg-secondary ms-sm-auto">@HistorySvc.Count requests</span>
+    <button class="btn btn-sm btn-outline-danger" @onclick="Clear">Clear</button>
+</section>
 
 @{
     var entries = HistorySvc.GetAll();
@@ -16,11 +19,14 @@
 
 @if (entries.Count == 0)
 {
-    <p class="text-muted small">No requests recorded yet. Send a message on the <a href="/chat">Chat</a> or <a href="/compare">Compare</a> page.</p>
+    <div class="card p-3">
+        <p class="text-muted small mb-0">No requests recorded yet. Send a message on <a href="/chat">Chat</a> or <a href="/compare">Compare</a>.</p>
+    </div>
 }
 else
 {
-    <table class="table table-sm table-hover small">
+    <div class="card p-2 p-md-3">
+        <table class="table table-sm table-hover small mb-0">
         <thead class="table-light">
             <tr>
                 <th>Time</th>
@@ -89,7 +95,8 @@ else
                 </tr>
             }
         </tbody>
-    </table>
+        </table>
+    </div>
 }
 
 @code {
