@@ -4,6 +4,7 @@
 
 - .NET SDK **10.0.301** (see `global.json`)
 - Aspire-compatible environment for `src/AppHost`
+- Docker or Podman (**only** for full telemetry mode with collector container)
 - Optional:
   - Ollama for `OllamaProxy`
   - Azure Foundry credentials for `FoundryProxy`
@@ -17,7 +18,7 @@
 - Analytics.Api: `http://localhost:5110`
 - Analytics.Web: `http://localhost:5103`
 - Aspire Dashboard UI and OTLP receiver: assigned by Aspire at runtime (including isolated runs)
-- OTel Collector container receiver ports:
+- OTel Collector container receiver ports (full mode):
   - OTLP gRPC `4317` (container target)
   - OTLP HTTP/protobuf `4318` (container target)
 
@@ -31,11 +32,20 @@ dotnet test .\ElBruno.LLMProxies.slnx -c Debug
 
 ## Run entire stack (Aspire)
 
+`lite` mode (default, no container runtime required):
+
 ```powershell
 aspire start --apphost .\src\AppHost\AppHost.csproj --non-interactive
 ```
 
-Collector runtime config is mounted from:
+`full` mode (collector enabled, Docker/Podman required):
+
+```powershell
+$env:Parameters__TelemetryMode='full'
+aspire start --apphost .\src\AppHost\AppHost.csproj --non-interactive
+```
+
+Collector runtime config (full mode) is mounted from:
 
 - `infra\otel-collector\collector-config.v1.yaml`
 
@@ -51,9 +61,9 @@ dotnet run
 
 `Analytics.Api` stores data at `App_Data\usage-telemetry.db` and enforces a default raw retention window of **90 days**.
 
-## Verify collector fan-out end-to-end
+## Verify collector fan-out end-to-end (full mode)
 
-1. Start AppHost with `aspire start --apphost .\src\AppHost\AppHost.csproj --non-interactive`.
+1. Start AppHost in full mode (`$env:Parameters__TelemetryMode='full'`) with `aspire start --apphost .\src\AppHost\AppHost.csproj --non-interactive`.
 2. Send one or more chat requests through any proxy (`5099`, `5100`, `5101`).
 3. Verify traces in Aspire Dashboard:
    - Open Traces view and confirm GenAI spans include `gen_ai.usage.*`.
@@ -63,9 +73,9 @@ dotnet run
 
 ## OTLP endpoints and protocols
 
-- Proxies and Analytics.Api export telemetry to Collector using `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`.
-- Collector exports to Aspire Dashboard using the runtime endpoint and API key injected by AppHost's `WithOtlpExporter`.
-- Collector exports traces to the Aspire-resolved Analytics.Api endpoint using OTLP HTTP/protobuf (`otlphttp` exporter to `/v1/traces`).
+- In full mode, proxies and Analytics.Api export telemetry to Collector using `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`.
+- In full mode, Collector exports to Aspire Dashboard using the runtime endpoint and API key injected by AppHost's `WithOtlpExporter`.
+- In full mode, Collector exports traces to the Aspire-resolved Analytics.Api endpoint using OTLP HTTP/protobuf (`otlphttp` exporter to `/v1/traces`).
 - Analytics.Api excludes `/v1/traces` from ASP.NET Core tracing to prevent an ingestion feedback loop.
 
 ## Troubleshooting

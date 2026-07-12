@@ -10,6 +10,7 @@ How ElBruno.LLMProxies work is routed across the confirmed Matrix squad.
 | Proxy backends, Analytics.Api, pricing, persistence | Neo | OpenAI-compatible proxy behavior, usage ingestion, SQLite models, pricing refresh logic |
 | Blazor analytics experience and UI contracts | Trinity | Analytics.Web pages, dashboard components, API client wiring, disclaimer surfaces |
 | Aspire, OTel Collector, service defaults, operations | Dozer | AppHost wiring, OTLP fan-out, health endpoints, startup/runtime operations |
+| Aspire architecture correctness and official guidance validation | Tank | Validate AppHost and Aspire CLI decisions against https://aspire.dev documentation, review orchestration trade-offs |
 | Testing, integration coverage, runtime verification | Link | Unit/integration tests, smoke checks, regression coverage, phase validation |
 | Backlog monitoring and next-work nudges | Ralph | Queue scans, local backlog review, stalled work detection, follow-up routing |
 | Session logging and decision consolidation | Scribe | `.squad/log/`, `.squad/decisions.md`, `.squad/orchestration-log/`, cross-agent history sync |
@@ -24,6 +25,7 @@ How ElBruno.LLMProxies work is routed across the confirmed Matrix squad.
 | `squad:neo` | Pick up backend and analytics API work | Neo |
 | `squad:trinity` | Pick up Blazor and frontend work | Trinity |
 | `squad:dozer` | Pick up platform and observability work | Dozer |
+| `squad:tank` | Pick up Aspire architecture validation work | Tank |
 | `squad:link` | Pick up testing and validation work | Link |
 | `squad:rai` | Pick up RAI review work | Rai |
 

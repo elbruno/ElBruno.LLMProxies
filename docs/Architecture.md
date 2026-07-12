@@ -9,20 +9,26 @@
 - **Analytics.Web** (`src/analytics/Analytics.Web`, port **5103**)
 - **ProxiesTestApp** (`src/proxies/ProxiesTestApp`)
 - **AppHost** (`src/AppHost`)
-- **OpenTelemetry Collector** (`infra/otel-collector/collector-config.v1.yaml`, image `otel/opentelemetry-collector-contrib:0.105.0`)
+- **OpenTelemetry Collector** (`infra/otel-collector/collector-config.v1.yaml`, image `otel/opentelemetry-collector-contrib:0.105.0`, full mode only)
+
+## Aspire telemetry modes
+
+- **`lite` (default):** AppHost orchestrates application resources without the collector container. This mode does not require Docker/Podman.
+- **`full`:** AppHost also orchestrates `otel-collector` for fan-out telemetry to both Aspire Dashboard and `Analytics.Api`.
 
 ## Usage analytics flow
 
-1. Proxies emit `gen_ai.*` spans once through OTLP HTTP/protobuf (`OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`) to the Collector endpoint.
+1. In `full` mode, proxies emit `gen_ai.*` spans once through OTLP HTTP/protobuf (`OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`) to the Collector endpoint.
 2. Collector receives telemetry on:
    - `4317` OTLP gRPC
    - `4318` OTLP HTTP/protobuf
-3. Collector trace pipeline fans out to:
+3. In `full` mode, Collector trace pipeline fans out to:
    - Aspire Dashboard OTLP gRPC. AppHost's `WithOtlpExporter(OtlpProtocol.Grpc)` injects the runtime-assigned, container-reachable dashboard endpoint and the dashboard API key.
    - `Analytics.Api` OTLP HTTP receiver. AppHost injects the `analytics-api` endpoint reference into `ANALYTICS_OTLP_HTTP_ENDPOINT`, so container/host addressing is resolved by Aspire.
 4. `Analytics.Api` ingests `/v1/traces` OTLP payloads, maps completed client/server GenAI spans into usage events, deduplicates by `traceId + spanId`, and stores in SQLite.
 5. `Analytics.Web` queries `Analytics.Api` under `/usage/*` for summaries and pricing cards.
 6. Cost estimation remains cloud-only; local providers (Ollama/Foundry Local) stay token-only.
+7. In `lite` mode, collector fan-out is disabled, so analytics OTLP ingestion from collector is not active.
 
 ## Analytics.Api OTLP ingestion behavior
 
@@ -58,7 +64,7 @@ No `ElBruno.CopilotHarness.*` assemblies are referenced.
 - Batch, cached, fine-tuned, hosting, media, and other non-standard chat meters are excluded.
 - Manual override cards are stored separately and retain estimator precedence over refreshed cards.
 
-## Collector decoupling and limits
+## Collector decoupling and limits (full mode)
 
 - Collector uses the standard `batch` processor plus exporter retry/sending queue.
 - Proxy request paths remain non-blocking and never call analytics endpoints directly.

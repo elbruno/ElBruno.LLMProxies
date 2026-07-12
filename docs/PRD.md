@@ -52,7 +52,7 @@ This repository extracts, decouples, and completes these components into a stand
 - **G2.** Extract the analytics persistence boundary (ingest, query, pricing, cost estimation) out of Router.Api/Router.Core into a standalone `Analytics.Api` project with its own SQLite database.
 - **G3.** Update `Analytics.Web` to target `Analytics.Api` rather than the harness Router.Api, making it fully functional without ElBruno.CopilotHarness.
 - **G4.** Preserve and extend the OpenTelemetry GenAI semantic-convention instrumentation already present in the proxies (gen_ai.* span attributes, token usage histograms, LlmActivity source).
-- **G5.** Wire the Aspire AppHost so all six application resources (3 proxies + ProxiesTestApp + Analytics.Api + Analytics.Web) are orchestrated together with an OTel Collector infrastructure resource that fans out telemetry to the Aspire Dashboard and Analytics.Api.
+- **G5.** Wire the Aspire AppHost so all six application resources (3 proxies + ProxiesTestApp + Analytics.Api + Analytics.Web) are always orchestrated together, with optional OTel Collector fan-out in `full` telemetry mode to feed both the Aspire Dashboard and Analytics.Api.
 - **G6.** Maintain full unit-test and integration-test coverage for all migrated and new code.
 - **G7.** Ensure the repository is independently buildable and testable with no references to ElBruno.CopilotHarness.
 
@@ -175,7 +175,7 @@ ElBruno.LLMProxies/
                           └─────────────────────────┘
 ```
 
-The OTel Collector is the **required** fan-out mechanism. Each proxy emits OTLP **once** to the Collector; the Collector forwards to both the Aspire Dashboard and Analytics.Api. Proxies have **no direct HTTP dependency on Analytics.Api**. Latency isolation is provided by the OTel SDK's built-in asynchronous batch exporter — no hand-written fire-and-forget HTTP calls are used.
+The OTel Collector is the **required fan-out mechanism in `full` telemetry mode**. Each proxy emits OTLP **once** to the Collector; the Collector forwards to both the Aspire Dashboard and Analytics.Api. Proxies have **no direct HTTP dependency on Analytics.Api**. Latency isolation is provided by the OTel SDK's built-in asynchronous batch exporter — no hand-written fire-and-forget HTTP calls are used. In `lite` mode (default), AppHost still orchestrates all application resources without requiring a container runtime.
 
 ### 5.2 Proxy Request Lifecycle (per proxy, identical pattern)
 
@@ -218,7 +218,7 @@ VS Code  →  [Proxy :port]
 
 ### 5.5 AppHost Orchestration
 
-All six application resources plus the OTel Collector infrastructure resource are registered in a single Aspire AppHost:
+All six application resources are registered in a single Aspire AppHost. The OTel Collector infrastructure resource is registered when telemetry mode is `full`.
 
 | Resource name         | Project / Type              | Fixed Port |
 |-----------------------|-----------------------------|------------|
@@ -231,11 +231,11 @@ All six application resources plus the OTel Collector infrastructure resource ar
 | `otel-collector`      | OTel Collector (infra)      | 4317/4318  |
 | *(Aspire Dashboard)*  | *(built-in)*                | 18888      |
 
-`analytics-web` waits for `analytics-api`. The OTel Collector is configured with:
+`analytics-web` waits for `analytics-api`. In `full` mode, the OTel Collector is configured with:
 - **Receiver:** OTLP (from all three proxies and Analytics.Api)
 - **Exporters:** Aspire Dashboard OTLP endpoint + Analytics.Api ingestion endpoint
 
-Proxies receive the OTel Collector OTLP endpoint via `OTEL_EXPORTER_OTLP_ENDPOINT` (Aspire injects this automatically). Proxies do **not** receive `AnalyticsApi__BaseUrl` — they have no direct HTTP dependency on Analytics.Api.
+In `full` mode, proxies receive the OTel Collector OTLP endpoint via `OTEL_EXPORTER_OTLP_ENDPOINT` (Aspire injects this automatically). Proxies do **not** receive `AnalyticsApi__BaseUrl` — they have no direct HTTP dependency on Analytics.Api.
 
 ---
 
@@ -632,7 +632,7 @@ A phase is **done** when:
 |------|------|-------|--------|
 | OD-01 | **Analytics.Api port.** The AppHost comment section assigns port 5110 as a suggestion. This must be confirmed before Phase 4 so all proxy `appsettings.json` defaults can be set. | Lead | Open |
 | OD-02 | **Analytics.Api authentication.** Bearer token API key (opt-in, similar to harness `TelemetryApiApiKey` pattern) or unauthenticated for Phase 1? Unauthenticated with localhost binding is acceptable for local dev. | Lead | Open |
-| OD-03 | **OTel Collector fan-out — DECIDED 2026-07-11.** The OTel Collector fan-out is the **required architecture**; it is not an open decision or a future enhancement. Proxies emit OTLP once to the Collector; the Collector fans out to the Aspire Dashboard and the Analytics.Api ingestion endpoint. Direct per-request HTTP POSTs from proxies to Analytics.Api are explicitly **not** used. | Bruno Capuano | **Closed — OTel Collector fan-out required** |
+| OD-03 | **OTel Collector fan-out — DECIDED 2026-07-11; updated 2026-07-12.** The OTel Collector fan-out remains the required architecture for **`full` telemetry mode**. AppHost default mode is `lite` (no collector container required) so local runs do not require Docker/Podman. In `full` mode, proxies emit OTLP once to the Collector and the Collector fans out to the Aspire Dashboard and the Analytics.Api ingestion endpoint. Direct per-request HTTP POSTs from proxies to Analytics.Api are explicitly **not** used. | Bruno Capuano | **Closed — dual mode (`lite` default, `full` collector fan-out)** |
 | OD-04 | **Analytics.Api ingestion protocol detail.** Confirm whether Analytics.Api exposes a native OTLP receiver (`POST /v1/traces`, protobuf or JSON) or the OTel Collector calls a purpose-built HTTP endpoint. Either is acceptable; the decision affects only Analytics.Api's ingestion implementation, not the proxy code. | Analytics/data agent | Open |
 | OD-05 | **FoundryProxy: sampling-params stripping behavior for gpt-5.x models.** `StripUnsupportedSamplingParams` defaults to `true`. This behavior should be documented and tested explicitly given gpt-5.x's temperature constraint. | Proxy/backend agent | Open |
 | OD-06 | **Analytics.Api: SQLite file path and connection string.** Default: `App_Data/usage-telemetry.db` relative to the project; configurable via `Analytics:ConnectionStrings:Analytics`. Confirmation of path needed before Phase 3 migration. | Analytics/data agent | Open |

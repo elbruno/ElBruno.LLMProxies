@@ -32,7 +32,19 @@ public sealed class AppHostWiringTests
     }
 
     [Fact]
-    public void AppHostSource_WiresCollectorContainerAndOtlpEnvironment()
+    public void AppHostSource_DefaultsToLiteTelemetryMode()
+    {
+        var appHostSourcePath = Path.Combine(GetRepositoryRoot(), "src", "AppHost", "AppHost.cs");
+        var source = File.ReadAllText(appHostSourcePath);
+
+        Assert.Contains("Parameters:TelemetryMode", source);
+        Assert.Contains("?? \"lite\"", source);
+        Assert.Contains("useCollector", source);
+        Assert.Contains("if (useCollector)", source);
+    }
+
+    [Fact]
+    public void AppHostSource_StillSupportsFullCollectorWiring()
     {
         var appHostSourcePath = Path.Combine(GetRepositoryRoot(), "src", "AppHost", "AppHost.cs");
         var source = File.ReadAllText(appHostSourcePath);
