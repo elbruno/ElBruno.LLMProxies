@@ -6,6 +6,7 @@ namespace Analytics.Api.Persistence;
 public enum UsageModelMatch
 {
     None,
+    BaseModelFallback,
     EquivalentVersion,
     Exact
 }
@@ -115,6 +116,13 @@ public readonly partial record struct UsageModelIdentifier
             return UsageModelMatch.EquivalentVersion;
         }
 
+        // Fallback for versioned telemetry IDs when pricing cards only have base model IDs
+        // (example: gpt-5-mini-2025-08-07 -> gpt-5-mini).
+        if (HasVersion() && !other.HasVersion())
+        {
+            return UsageModelMatch.BaseModelFallback;
+        }
+
         return UsageModelMatch.None;
     }
 
@@ -124,6 +132,8 @@ public readonly partial record struct UsageModelIdentifier
         fullVersion.Year == AzureCompactVersionYear &&
         fullVersion.Month == compactVersion.Month &&
         fullVersion.Day == compactVersion.Day;
+
+    private bool HasVersion() => FullVersion is not null || CompactVersion is not null;
 
     [GeneratedRegex(@"[-_\s]+")]
     private static partial Regex SeparatorRegex();

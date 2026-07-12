@@ -155,7 +155,6 @@ public sealed class UsageCostEstimatorUnitTests
     [InlineData("gpt-4o-2025-08-06", "gpt-4o-0806")]
     [InlineData("gpt-4o-mini-2024-08-06", "gpt-4o-0806")]
     [InlineData("gpt-4o", "gpt-4o-0806")]
-    [InlineData("gpt-4o-2024-08-06", "gpt-4o")]
     public void Estimate_DoesNotMatchDifferentModelsOrVersions(string telemetryModel, string pricingModel)
     {
         var effectiveFrom = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -179,6 +178,31 @@ public sealed class UsageCostEstimatorUnitTests
         Assert.False(row.EstimateAvailable);
         Assert.Null(row.EstimatedUsd);
         Assert.Equal("rate-not-found", row.EstimateUnavailableReason);
+    }
+
+    [Fact]
+    public void Estimate_MatchesVersionedTelemetryModelToBasePricingModel()
+    {
+        var effectiveFrom = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var cards = new[]
+        {
+            CreateCard("azure_openai", "gpt-5-mini", effectiveFrom, 2.0, 4.0)
+        };
+        var usageEvents = new[]
+        {
+            CreateEvent(
+                "FoundryProxy",
+                "azure_openai",
+                "gpt-5-mini-2025-08-07",
+                effectiveFrom.AddDays(1),
+                1_000_000,
+                1_000_000)
+        };
+
+        var row = _estimator.Estimate(usageEvents, cards).Rows.Single().Value;
+
+        Assert.True(row.EstimateAvailable);
+        Assert.Equal(6.0, row.EstimatedUsd!.Value, precision: 6);
     }
 
     [Fact]
