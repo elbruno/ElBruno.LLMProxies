@@ -5,115 +5,119 @@
 
 <PageTitle>Chat — Proxies Test App</PageTitle>
 
-<div class="row g-3 mb-3">
-    <div class="col-sm-4">
-        <label class="form-label small fw-semibold">Proxy</label>
-        <select class="form-select form-select-sm" @onchange="OnProxyChangedAsync">
-            @foreach (var p in ProxyConfig.All)
-            {
-                <option value="@p.Name" selected="@(_proxy == p.Name)">@p.Label</option>
-            }
-        </select>
-    </div>
-    <div class="col-sm-4">
-        <label class="form-label small fw-semibold">Model</label>
-        <select class="form-select form-select-sm" @bind="_model" @bind:after="OnModelChanged">
-            @foreach (var m in _modelInfos)
-            {
-                <option value="@m.Id">@(m.Loaded ? m.Id : $"{m.Id} (not loaded)")</option>
-            }
-        </select>
-    </div>
-    <div class="col-sm-2">
-        <label class="form-label small fw-semibold">Streaming</label>
-        <div class="form-check form-switch pt-1">
-            <input class="form-check-input" type="checkbox" @bind="_streaming" />
-            <label class="form-check-label small">@(_streaming ? "On" : "Off")</label>
-        </div>
-    </div>
-    <div class="col-sm-2 d-flex align-items-end">
-        <button class="btn btn-sm btn-outline-secondary w-100" @onclick="ClearChat">🗑 Clear</button>
-    </div>
-</div>
+<section class="page-hero mb-3">
+    <h4>Conversational Playground</h4>
+    <p class="subtitle mb-0">Test prompts quickly across local and cloud-backed proxies with streaming diagnostics.</p>
+</section>
 
-@* Model-not-loaded banner (FoundryLocalProxy only) *@
-@if (_modelNotLoaded && _proxy == ProxyConfig.FoundryLocal.Name)
-{
-    <div class="alert alert-warning py-2 small d-flex align-items-center gap-3 mb-2" role="alert">
-        <span>⚠ <strong>@_model</strong> is not loaded into memory.</span>
-        @if (_loadingModel)
+<div class="chat-layout">
+    <section class="card p-3">
+        <div class="mb-3">
+            <label class="form-label small fw-semibold">Proxy endpoint</label>
+            <select class="form-select form-select-sm" @onchange="OnProxyChangedAsync">
+                @foreach (var p in ProxyConfig.All)
+                {
+                    <option value="@p.Name" selected="@(_proxy == p.Name)">@p.Label</option>
+                }
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label small fw-semibold">Model</label>
+            <select class="form-select form-select-sm" @bind="_model" @bind:after="OnModelChanged">
+                @foreach (var m in _modelInfos)
+                {
+                    <option value="@m.Id">@(m.Loaded ? m.Id : $"{m.Id} (not loaded)")</option>
+                }
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label small fw-semibold">Streaming response</label>
+            <div class="form-check form-switch pt-1">
+                <input class="form-check-input" type="checkbox" @bind="_streaming" />
+                <label class="form-check-label small">@(_streaming ? "Enabled" : "Disabled")</label>
+            </div>
+        </div>
+        <button class="btn btn-sm btn-outline-secondary w-100" @onclick="ClearChat">Clear conversation</button>
+    </section>
+
+    <section>
+        <div class="card p-3 mb-3">
+            <button class="btn btn-sm btn-link p-0 text-muted text-decoration-none mb-2" @onclick="() => _showSystem = !_showSystem">
+                System prompt @(_showSystem ? "▲" : "▼")
+            </button>
+            @if (_showSystem)
+            {
+                <textarea class="form-control form-control-sm mt-1" rows="2"
+                          placeholder="Optional behavior instruction for the assistant."
+                          @bind="_systemPrompt"></textarea>
+            }
+        </div>
+
+        @* Model-not-loaded banner (FoundryLocalProxy only) *@
+        @if (_modelNotLoaded && _proxy == ProxyConfig.FoundryLocal.Name)
         {
-            <div class="d-flex align-items-center gap-2">
-                <div class="progress flex-grow-1" style="height:8px;min-width:120px">
-                    <div class="progress-bar progress-bar-striped progress-bar-animated bg-success"
-                         style="width:@_loadProgress%"></div>
+            <div class="alert alert-warning py-2 small d-flex align-items-center gap-3 mb-2" role="alert">
+                <span><strong>@_model</strong> is not loaded into memory.</span>
+                @if (_loadingModel)
+                {
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="progress flex-grow-1" style="height:8px;min-width:120px">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated bg-success"
+                                 style="width:@_loadProgress%"></div>
+                        </div>
+                        <span class="text-muted">@_loadMessage</span>
+                    </div>
+                }
+                else
+                {
+                    <button class="btn btn-sm btn-success ms-auto" @onclick="LoadCurrentModelAsync">Load model</button>
+                }
+            </div>
+        }
+
+        <div class="chat-window mb-2" id="chat-window">
+            @if (_messages.Count == 0)
+            {
+                <p class="text-muted small text-center m-auto">Start by sending a prompt.</p>
+            }
+            @foreach (var msg in _messages)
+            {
+                <div class="d-flex @(msg.Role == "user" ? "justify-content-end" : "justify-content-start")">
+                    <div class="msg-@msg.Role">@msg.Content</div>
                 </div>
-                <span class="text-muted">@_loadMessage</span>
-            </div>
-        }
-        else
-        {
-            <button class="btn btn-sm btn-success ms-auto" @onclick="LoadCurrentModelAsync">⬇ Load model</button>
-        }
-    </div>
-}
-
-<!-- System prompt (collapsible) -->
-<div class="mb-2">
-    <button class="btn btn-sm btn-link p-0 text-muted" @onclick="() => _showSystem = !_showSystem">
-        ⚙ System prompt @(_showSystem ? "▲" : "▼")
-    </button>
-    @if (_showSystem)
-    {
-        <textarea class="form-control form-control-sm mt-1" rows="2"
-                  placeholder="e.g. You are a pirate. Every reply must end with Arrr!"
-                  @bind="_systemPrompt"></textarea>
-    }
-</div>
-
-<!-- Chat window -->
-<div class="chat-window mb-2" id="chat-window">
-    @if (_messages.Count == 0)
-    {
-        <p class="text-muted small text-center m-auto">Send a message to start the conversation.</p>
-    }
-    @foreach (var msg in _messages)
-    {
-        <div class="d-flex @(msg.Role == "user" ? "justify-content-end" : "justify-content-start")">
-            <div class="msg-@msg.Role">@msg.Content</div>
+            }
+            @if (_typing)
+            {
+                <div class="d-flex justify-content-start">
+                    <div class="msg-assistant">
+                        <span class="typing-dot"></span>
+                        <span class="typing-dot"></span>
+                        <span class="typing-dot"></span>
+                    </div>
+                </div>
+            }
         </div>
-    }
-    @if (_typing)
-    {
-        <div class="d-flex justify-content-start">
-            <div class="msg-assistant">
-                <span class="typing-dot"></span>
-                <span class="typing-dot"></span>
-                <span class="typing-dot"></span>
-            </div>
-        </div>
-    }
-</div>
 
-<!-- Input row -->
-<div class="input-group">
-    <textarea class="form-control" rows="2" placeholder="Type a message… (Enter to send)"
-              @bind="_input" @bind:event="oninput"
-              @onkeydown="OnKeyDownAsync" disabled="@_busy"></textarea>
-    <button class="btn btn-primary px-4" @onclick="SendAsync" disabled="@(_busy || string.IsNullOrWhiteSpace(_input))">
-        @(_busy ? "…" : "Send ▶")
-    </button>
-</div>
-@if (_latency > 0)
-{
-    <p class="text-muted small mt-1">
-        Last response: @_latency ms · using <code>@_model</code>
-        @if (_lastTokens > 0 && _latency > 0)
+        <div class="input-group">
+            <textarea class="form-control" rows="2" placeholder="Type a message... Enter sends, Shift+Enter makes a new line."
+                      @bind="_input" @bind:event="oninput"
+                      @onkeydown="OnKeyDownAsync" disabled="@_busy"></textarea>
+            <button class="btn btn-primary px-4" @onclick="SendAsync" disabled="@(_busy || string.IsNullOrWhiteSpace(_input))">
+                @(_busy ? "Sending..." : "Send")
+            </button>
+        </div>
+        @if (_latency > 0)
         {
-            <span class="ms-2 badge bg-light text-dark border">~@_lastTokens tokens · @((_lastTokens * 1000.0 / _latency).ToString("F1")) tok/s</span>
+            <p class="text-muted small mt-2 mb-0">
+                Last response: @_latency ms · using <code>@_model</code>
+                @if (_lastTokens > 0 && _latency > 0)
+                {
+                    <span class="ms-2 badge bg-light text-dark border">~@_lastTokens tokens · @((_lastTokens * 1000.0 / _latency).ToString("F1")) tok/s</span>
+                }
+            </p>
         }
-    </p>
-}
+    </section>
+</div>
 
 @code {
     [SupplyParameterFromQuery] public string? Proxy { get; set; }

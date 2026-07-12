@@ -4,15 +4,38 @@
 
 <PageTitle>Health — Proxies Test App</PageTitle>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h4 class="mb-0">🏠 Proxy Health Dashboard</h4>
+@{
+    var total = ProxyConfig.All.Count;
+    var ok = _results.Values.Count(value => value?.Ok == true);
+    var down = _results.Values.Count(value => value is { Ok: false });
+}
+
+<section class="page-hero d-flex justify-content-between align-items-center gap-3 flex-wrap">
+    <div>
+        <h4>Proxy Health Dashboard</h4>
+        <p class="subtitle mb-0">Live readiness across Aspire proxy endpoints. Refreshes every 5 seconds.</p>
+    </div>
     <div class="d-flex align-items-center gap-2">
-        <span class="text-muted small">auto-refresh every 5 s</span>
         <button class="btn btn-sm btn-outline-secondary" @onclick="RefreshAll" disabled="@_busy">
-            @(_busy ? "Checking…" : "↻ Refresh")
+            @(_busy ? "Checking..." : "Refresh now")
         </button>
     </div>
-</div>
+</section>
+
+<section class="kpi-grid">
+    <article class="kpi-item">
+        <span class="kpi-label">Total proxies</span>
+        <span class="kpi-value">@total</span>
+    </article>
+    <article class="kpi-item">
+        <span class="kpi-label">Healthy</span>
+        <span class="kpi-value text-success">@ok</span>
+    </article>
+    <article class="kpi-item">
+        <span class="kpi-label">Down</span>
+        <span class="kpi-value text-danger">@down</span>
+    </article>
+</section>
 
 <div class="row g-3">
     @foreach (var proxy in ProxyConfig.All)
@@ -35,17 +58,17 @@
                         }
                         else if (result.Ok)
                         {
-                            <span class="badge badge-ok">🟢 OK</span>
+                            <span class="badge badge-ok">OK</span>
                         }
                         else
                         {
-                            <span class="badge badge-err">🔴 Down</span>
+                            <span class="badge badge-err">Down</span>
                         }
                     </div>
 
                     @if (result is null)
                     {
-                        <p class="text-muted small mb-0">Checking…</p>
+                        <p class="text-muted small mb-0">Checking status...</p>
                     }
                     else if (result.Ok)
                     {
@@ -54,7 +77,7 @@
                             <tr><td class="text-muted">Latency</td><td>@result.LatencyMs ms</td></tr>
                             <tr><td class="text-muted">URL</td>    <td class="text-muted">@proxy.DefaultUrl</td></tr>
                         </table>
-                        <a href="/chat?proxy=@proxy.Name" class="btn btn-sm btn-outline-primary mt-2">💬 Open Chat</a>
+                        <a href="/chat?proxy=@proxy.Name" class="btn btn-sm btn-outline-primary mt-2">Open Chat</a>
                     }
                     else
                     {

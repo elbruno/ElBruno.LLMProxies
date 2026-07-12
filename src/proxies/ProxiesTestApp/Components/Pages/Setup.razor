@@ -1,20 +1,21 @@
 @page "/setup"
 @rendermode InteractiveServer
+@using Microsoft.JSInterop
 @inject IHttpClientFactory HttpFactory
+@inject IJSRuntime JsRuntime
 
 <PageTitle>VS Code Setup — Proxies Test App</PageTitle>
 
-<h4 class="mb-1">⚙ VS Code BYOK Setup</h4>
-<p class="text-muted small mb-1">
-    Ready-to-paste configuration for the VS Code
-    <a href="https://code.visualstudio.com/docs/agent-customization/language-models#_add-a-custom-endpoint-model"
-       target="_blank" rel="noopener">Language Models editor</a>
-    (<strong>Custom Endpoint</strong> provider).
-    Each proxy exposes an OpenAI-compatible
-    <code>/v1/chat/completions</code> endpoint so VS Code Copilot can use it as a BYOK model.
-</p>
+<section class="page-hero mb-3">
+    <h4 class="mb-1">VS Code BYOK setup</h4>
+    <p class="subtitle mb-0">
+        Ready-to-paste model entries for the VS Code <strong>Language Models editor</strong>. Each proxy exposes an OpenAI-compatible
+        <code>/v1/chat/completions</code> endpoint for GitHub Copilot BYOK scenarios.
+    </p>
+</section>
+
 <div class="alert alert-warning py-2 small mb-3" role="alert">
-    ⚠️ The old <code>github.copilot.advanced.chatModels</code> / <code>github.copilot.chat.customOAIModels</code>
+    The old <code>github.copilot.advanced.chatModels</code> / <code>github.copilot.chat.customOAIModels</code>
     settings are <strong>deprecated</strong> in VS Code. Use the new
     <strong>Language Models editor</strong> + <code>chatLanguageModels.json</code> format shown below.
     <a href="https://code.visualstudio.com/docs/agent-customization/language-models"
@@ -32,7 +33,7 @@
                     <strong>@proxy.Label</strong>
                     <code class="ms-2 small text-muted">@proxy.DefaultUrl</code>
                     <span class="badge @(_health.TryGetValue(proxy.Name, out var h) && h ? "bg-success" : "bg-secondary") ms-auto">
-                        @(_health.TryGetValue(proxy.Name, out var h2) && h2 ? "● online" : "○ offline")
+                        @(_health.TryGetValue(proxy.Name, out var h2) && h2 ? "online" : "offline")
                     </span>
                 </div>
                 <div class="card-body pb-2">
@@ -44,7 +45,7 @@
                         <pre class="flex-grow-1 bg-light p-2 rounded border small mb-0"
                              style="white-space:pre-wrap;word-break:break-all">@GetConfig(proxy)</pre>
                         <button class="btn btn-sm btn-outline-primary"
-                                @onclick="() => CopyTextAsync(GetConfig(proxy), proxy.Name)">📋 Copy</button>
+                                @onclick="() => CopyTextAsync(GetConfig(proxy), proxy.Name)">Copy</button>
                     </div>
                     @if (proxy == ProxyConfig.FoundryLocal)
                     {
@@ -69,7 +70,7 @@
 
 <!-- Step-by-step instructions -->
 <div class="card mb-4">
-    <div class="card-header fw-semibold">📋 How to add a proxy to VS Code (step by step)</div>
+    <div class="card-header fw-semibold">How to add a proxy to VS Code (step by step)</div>
     <div class="card-body small">
         <ol class="mb-0">
             <li class="mb-2">
@@ -105,7 +106,7 @@
 <!-- Utility model section -->
 <div class="card mb-4 border-info">
     <div class="card-header fw-semibold text-info-emphasis bg-info-subtle">
-        🔧 Configure the Copilot utility model (optional)
+        Configure the Copilot utility model (optional)
     </div>
     <div class="card-body small">
         <p class="mb-2">
@@ -128,7 +129,7 @@
 <!-- Official docs links -->
 <div class="card border-0 bg-light">
     <div class="card-body small">
-        <strong>📚 Official documentation</strong>
+        <strong>Official documentation</strong>
         <ul class="mb-0 mt-1">
             <li>
                 <a href="https://code.visualstudio.com/docs/agent-customization/language-models"
@@ -165,7 +166,7 @@
 
 @if (!string.IsNullOrEmpty(_copyFeedback))
 {
-    <div class="alert alert-success mt-3 py-2 small">✅ @_copyFeedback</div>
+    <div class="alert alert-success mt-3 py-2 small">@_copyFeedback</div>
 }
 
 @code {
@@ -259,12 +260,20 @@
 
     async Task CopyTextAsync(string text, string proxyName)
     {
-        _copyFeedback = $"{proxyName} config copied — paste into chatLanguageModels.json.";
-        StateHasChanged();
-        await Task.Delay(3000);
-        _copyFeedback = "";
+        try
+        {
+            await JsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            _copyFeedback = $"{proxyName} config copied to clipboard.";
+        }
+        catch (InvalidOperationException)
+        {
+            _copyFeedback = $"Could not access the clipboard. Copy {proxyName} configuration manually.";
+        }
+        catch (JSException)
+        {
+            _copyFeedback = $"Could not access the clipboard. Copy {proxyName} configuration manually.";
+        }
+
         StateHasChanged();
     }
-
-    static int GetPort(string url) => new Uri(url).Port;
 }

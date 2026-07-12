@@ -7,86 +7,93 @@
 <PageTitle>Current Events</PageTitle>
 
 <section class="page-header">
-    <div>
+    <div class="compact-header">
         <h1>Current Events</h1>
-        <p class="muted">Live usage telemetry across Foundry, Ollama, and Foundry Local.</p>
+        <button type="button" class="icon-action-button" title="Refresh now" aria-label="Refresh now" @onclick="RefreshAsync" disabled="@_isLoading">
+            ↻
+        </button>
     </div>
-    <div class="header-actions">
-        <button type="button" @onclick="RefreshAsync" disabled="@_isLoading">Refresh now</button>
-    </div>
+    <p class="muted compact-subtitle">Live usage telemetry across Foundry, Ollama, and Foundry Local with instant freshness and cost visibility.</p>
 </section>
 
-<section class="focus-grid" aria-label="Current window and usage">
-    <section class="controls card focus-card" aria-labelledby="window-heading">
-        <div class="page-header">
-            <div>
-                <h2 id="window-heading">Current window</h2>
-                <p class="muted">Pick the range you want to inspect right now.</p>
-            </div>
+<section class="card controls-strip compact-window-filter" aria-labelledby="window-heading">
+    <div class="window-filter-header">
+        <h2 id="window-heading">Current window</h2>
+        <button type="button" class="compact-expand-button" @onclick="ToggleWindowDetails">
+            @(_showWindowDetails ? "Hide details ▲" : "Show details ▼")
+        </button>
+    </div>
+    <div class="window-buttons" role="tablist" aria-label="Time window presets">
+        <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.LastHour)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.LastHour)">Last hour</button>
+        <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.Last24Hours)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.Last24Hours)">Last 24 hours</button>
+        <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.Last7Days)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.Last7Days)">Last 7 days</button>
+        <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.Custom)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.Custom)">Custom</button>
+    </div>
+
+    @if (_showWindowDetails)
+    {
+        <div class="window-details-panel">
+            <p class="muted window-details-label">Selected range: @_summaryWindowLabel</p>
+            @if (_preset == AnalyticsTimeWindowPreset.Custom)
+            {
+                <div class="custom-range-row">
+                    <label>
+                        Start (local time)
+                        <input type="datetime-local" @bind="_customFromLocal" />
+                    </label>
+                    <label>
+                        End (local time)
+                        <input type="datetime-local" @bind="_customToLocal" />
+                    </label>
+                    <button type="button" @onclick="RefreshAsync" disabled="@_isLoading">Apply</button>
+                </div>
+            }
         </div>
+    }
+</section>
 
-        <div class="window-buttons" role="tablist" aria-label="Time window presets">
-            <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.LastHour)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.LastHour)">Last hour</button>
-            <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.Last24Hours)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.Last24Hours)">Last 24 hours</button>
-            <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.Last7Days)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.Last7Days)">Last 7 days</button>
-            <button type="button" class="@PresetButtonClass(AnalyticsTimeWindowPreset.Custom)" @onclick="() => SetPresetAsync(AnalyticsTimeWindowPreset.Custom)">Custom</button>
+<section class="card current-usage-band" aria-labelledby="current-usage-heading">
+    <div class="usage-band-header">
+        <div>
+            <h2 id="current-usage-heading">Current usage</h2>
+            <p class="muted">Compact summary strip for the selected window.</p>
         </div>
+        <span class="status-pill @FreshnessClass()">@FreshnessLabel()</span>
+    </div>
 
-        @if (_preset == AnalyticsTimeWindowPreset.Custom)
-        {
-            <div class="form-grid" style="margin-top: 1rem;">
-                <label>
-                    Start (local time)
-                    <input type="datetime-local" @bind="_customFromLocal" />
-                </label>
-                <label>
-                    End (local time)
-                    <input type="datetime-local" @bind="_customToLocal" />
-                </label>
-            </div>
-            <button type="button" @onclick="RefreshAsync" disabled="@_isLoading">Apply custom range</button>
-        }
-        else
-        {
-            <p class="muted">Selected range: @_summaryWindowLabel</p>
-        }
-    </section>
-
-    <section class="card current-usage-card focus-card" aria-labelledby="current-usage-heading">
-        <div class="page-header">
-            <div>
-                <h2 id="current-usage-heading">Current usage</h2>
-                <p class="muted">Totals for the selected window.</p>
-            </div>
-            <span class="status-pill @FreshnessClass()">@FreshnessLabel()</span>
+    @if (_summary is null)
+    {
+        <p class="muted">Usage totals will appear after the first successful refresh.</p>
+    }
+    else
+    {
+        <div class="snapshot-metrics compact-snapshot">
+            <article>
+                <p class="snapshot-label">Events</p>
+                <p class="snapshot-value">@_summary.EventCount</p>
+            </article>
+            <article>
+                <p class="snapshot-label">Input</p>
+                <p class="snapshot-value">@FormatLong(_summary.InputTokens)</p>
+            </article>
+            <article>
+                <p class="snapshot-label">Output</p>
+                <p class="snapshot-value">@FormatLong(_summary.OutputTokens)</p>
+            </article>
+            <article>
+                <p class="snapshot-label">Total tokens</p>
+                <p class="snapshot-value">@FormatLong(_summary.TotalTokens)</p>
+            </article>
+            <article>
+                <p class="snapshot-label">Estimated USD</p>
+                <p class="snapshot-value">@FormatUsd(_summary.EstimatedUsdTotal)</p>
+            </article>
         </div>
-
-        @if (_summary is null)
-        {
-            <p class="muted">Usage totals will appear after the first successful refresh.</p>
-        }
-        else
-        {
-            <div class="snapshot-metrics">
-                <article>
-                    <p class="snapshot-label">Events</p>
-                    <p class="snapshot-value">@_summary.EventCount</p>
-                </article>
-                <article>
-                    <p class="snapshot-label">Total tokens</p>
-                    <p class="snapshot-value">@FormatLong(_summary.TotalTokens)</p>
-                </article>
-                <article>
-                    <p class="snapshot-label">Estimated USD</p>
-                    <p class="snapshot-value">@FormatUsd(_summary.EstimatedUsdTotal)</p>
-                </article>
-            </div>
-        }
-        <p class="muted usage-refresh-label">
-            Last refreshed:
-            <strong>@(_lastSuccessfulRefreshUtc is null ? "never" : FormatUtc(_lastSuccessfulRefreshUtc.Value))</strong>
-        </p>
-    </section>
+    }
+    <p class="muted usage-refresh-label">
+        Last refreshed:
+        <strong>@(_lastSuccessfulRefreshUtc is null ? "never" : FormatUtc(_lastSuccessfulRefreshUtc.Value))</strong>
+    </p>
 </section>
 
 @if (_isLoading)
@@ -102,11 +109,12 @@ else
         <section class="card error-card" role="alert">
             <h2>Usage summary unavailable</h2>
             <p>@_summaryError</p>
+            <p class="muted">Check telemetry API connectivity and retry.</p>
         </section>
     }
     else if (_summary is not null)
     {
-        <section class="summary-grid" aria-label="Overall usage summary">
+        <section class="summary-grid compact-summary" aria-label="Overall usage summary">
             <article class="card metric-card">
                 <h2>Events</h2>
                 <p class="metric">@_summary.EventCount</p>
@@ -160,7 +168,7 @@ else
             <div class="page-header">
                 <div>
                     <h2 id="breakdown-heading">Per-proxy / per-model breakdown</h2>
-                    <p class="muted">Cloud rows show estimated USD. Ollama and Foundry Local stay token-only.</p>
+                    <p class="muted">Cloud rows include estimated USD. Ollama and Foundry Local remain token-only.</p>
                 </div>
             </div>
 
@@ -189,35 +197,37 @@ else
                         }
                         else
                         {
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th scope="col">Model</th>
-                                        <th scope="col">Provider</th>
-                                        <th scope="col">Events</th>
-                                        <th scope="col">Input</th>
-                                        <th scope="col">Output</th>
-                                        <th scope="col">Total</th>
-                                        <th scope="col">Cost</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var row in proxyGroup.Rows)
-                                    {
+                            <div class="table-scroll">
+                                <table class="usage-breakdown-table">
+                                    <thead>
                                         <tr>
-                                            <td>@row.Model</td>
-                                            <td>@row.Provider</td>
-                                            <td>@row.EventCount</td>
-                                            <td>@FormatLong(row.InputTokens)</td>
-                                            <td>@FormatLong(row.OutputTokens)</td>
-                                            <td>@FormatLong(row.TotalTokens)</td>
-                                            <td>
-                                                <span class="@CostLabelClass(row)">@CostLabel(row)</span>
-                                            </td>
+                                            <th scope="col">Model</th>
+                                            <th scope="col">Provider</th>
+                                            <th scope="col" class="numeric">Events</th>
+                                            <th scope="col" class="numeric">Input</th>
+                                            <th scope="col" class="numeric">Output</th>
+                                            <th scope="col" class="numeric">Total</th>
+                                            <th scope="col">Cost</th>
                                         </tr>
-                                    }
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var row in proxyGroup.Rows)
+                                        {
+                                            <tr>
+                                                <td>@row.Model</td>
+                                                <td>@row.Provider</td>
+                                                <td class="numeric">@row.EventCount</td>
+                                                <td class="numeric">@FormatLong(row.InputTokens)</td>
+                                                <td class="numeric">@FormatLong(row.OutputTokens)</td>
+                                                <td class="numeric">@FormatLong(row.TotalTokens)</td>
+                                                <td>
+                                                    <span class="@CostLabelClass(row)">@CostLabel(row)</span>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
                         }
                     </article>
                 }
@@ -248,6 +258,7 @@ else
     private string? _summaryError;
     private bool _isLoading;
     private bool _isRefreshing;
+    private bool _showWindowDetails;
     private DateTimeOffset? _lastSuccessfulRefreshUtc;
     private string _summaryWindowLabel = "Last 24 hours";
     private Task? _autoRefreshLoopTask;
@@ -287,11 +298,18 @@ else
     private async Task SetPresetAsync(AnalyticsTimeWindowPreset preset)
     {
         _preset = preset;
+        if (preset == AnalyticsTimeWindowPreset.Custom)
+        {
+            _showWindowDetails = true;
+        }
+
         if (preset != AnalyticsTimeWindowPreset.Custom)
         {
             await RefreshAsync();
         }
     }
+
+    private void ToggleWindowDetails() => _showWindowDetails = !_showWindowDetails;
 
     private async Task RefreshAsync()
     {
