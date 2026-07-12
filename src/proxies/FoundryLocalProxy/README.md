@@ -105,7 +105,7 @@ using the standard ASP.NET Core double-underscore separator:
 |---------|---------|---------|-------------|
 | `FoundryLocal:DefaultModel` | `phi-4-mini` | `FoundryLocal__DefaultModel` | Model alias to download + load at startup |
 | `FoundryLocal:AdditionalModels` | `[]` | `FoundryLocal__AdditionalModels__0=...` | Extra model aliases to load alongside DefaultModel |
-| `FoundryLocal:InternalPort` | `55588` | `FoundryLocal__InternalPort` | Port for SDK internal REST server |
+| `FoundryLocal:InternalPort` | `55588` | `FoundryLocal__InternalPort` | Preferred port for SDK internal REST server (auto-falls back to a free loopback port if busy) |
 | `FoundryLocal:UtilityModelId` | `copilot-utility-small` | `FoundryLocal__UtilityModelId` | Synthetic alias for VS Code utility model slot |
 | `FoundryLocal:DownloadExecutionProviders` | `true` | `FoundryLocal__DownloadExecutionProviders` | Auto-download GPU/NPU ONNX Runtime extensions |
 

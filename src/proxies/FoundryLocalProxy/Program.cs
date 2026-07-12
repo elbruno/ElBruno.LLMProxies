@@ -62,6 +62,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using System.Net;
+using System.Net.Sockets;
+using System.Net.NetworkInformation;
 using Microsoft.AI.Foundry.Local;
 using Proxies.Common;
 using Proxies.ServiceDefaults;
@@ -82,7 +85,31 @@ var additionalModels = builder.Configuration
     .GetSection("FoundryLocal:AdditionalModels")
     .Get<string[]>() ?? Array.Empty<string>();
 
-var internalPort = builder.Configuration.GetValue<int?>("FoundryLocal:InternalPort") ?? 55588;
+static bool IsPortInUse(int port) =>
+    IPGlobalProperties.GetIPGlobalProperties()
+        .GetActiveTcpListeners()
+        .Any(ep => ep.Port == port);
+
+static int GetFreeLoopbackPort()
+{
+    using var listener = new TcpListener(IPAddress.Loopback, 0);
+    listener.Start();
+    return ((IPEndPoint)listener.LocalEndpoint).Port;
+}
+
+static (int Port, int? RequestedPort) ResolveInternalPort(int configuredPort)
+{
+    if (configuredPort <= 0)
+        return (GetFreeLoopbackPort(), null);
+
+    if (!IsPortInUse(configuredPort))
+        return (configuredPort, null);
+
+    return (GetFreeLoopbackPort(), configuredPort);
+}
+
+var configuredInternalPort = builder.Configuration.GetValue<int?>("FoundryLocal:InternalPort") ?? 55588;
+var (internalPort, conflictedInternalPort) = ResolveInternalPort(configuredInternalPort);
 var internalBaseUrl = $"http://127.0.0.1:{internalPort}";
 
 var downloadEps = builder.Configuration.GetValue<bool?>("FoundryLocal:DownloadExecutionProviders") ?? true;
@@ -110,6 +137,13 @@ builder.Services.AddHttpClient("foundrylocal", client =>
 // ---------------------------------------------------------------------------
 var app = builder.Build();
 var logger = app.Logger;
+
+if (conflictedInternalPort is not null)
+{
+    logger.LogWarning(
+        "FoundryLocal:InternalPort {ConfiguredPort} is already in use. Falling back to free loopback port {ResolvedPort}.",
+        conflictedInternalPort.Value, internalPort);
+}
 
 // REQUEST MIDDLEWARE — logs each incoming request with timing.
 // Shows method, path, caller, body snippet, and response time.
