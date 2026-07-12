@@ -1,0 +1,39 @@
+{
+  "universe_usage_history": [
+    {
+      "universe": "Matrix",
+      "assignment_id": "assignment-2026-07-12t08-55-56-800-04-00-initial",
+      "used_at": "2026-07-12T08:55:56.800-04:00"
+    }
+  ],
+  "assignment_cast_snapshots": {
+    "assignment-2026-07-12t08-55-56-800-04-00-initial": {
+      "created_at": "2026-07-12T08:55:56.800-04:00",
+      "universe": "Matrix",
+      "members": [
+        "Morpheus",
+        "Neo",
+        "Trinity",
+        "Dozer",
+        "Link",
+        "Scribe",
+        "Ralph",
+        "Rai"
+      ],
+      "agents": {
+        "morpheus": "Morpheus",
+        "neo": "Neo",
+        "trinity": "Trinity",
+        "dozer": "Dozer",
+        "link": "Link",
+        "scribe": "Scribe",
+        "ralph": "Ralph",
+        "rai": "Rai"
+      },
+      "requested_by": "Bruno Capuano",
+      "project": "ElBruno.LLMProxies",
+      "phase": "Init Mode Phase 2",
+      "source_commit": "83bc54f"
+    }
+  }
+}
