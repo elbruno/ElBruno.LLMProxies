@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/src/proxies/">
+    <Project Path="src/proxies/FoundryLocalProxy/FoundryLocalProxy.csproj" />
+    <Project Path="src/proxies/FoundryProxy/FoundryProxy.csproj" />
+    <Project Path="src/proxies/OllamaProxy/OllamaProxy.csproj" />
+    <Project Path="src/proxies/Proxies.Common/Proxies.Common.csproj" />
+    <Project Path="src/proxies/Proxies.ServiceDefaults/Proxies.ServiceDefaults.csproj" />
+    <Project Path="src/proxies/ProxiesTestApp/ProxiesTestApp.csproj" />
+  </Folder>
+  <Folder Name="/src/analytics/">
+    <Project Path="src/analytics/Analytics.Api/Analytics.Api.csproj" />
+    <Project Path="src/analytics/Analytics.Web/Analytics.Web.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/AppHost/AppHost.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Analytics.Api.Tests/Analytics.Api.Tests.csproj" />
+    <Project Path="tests/Analytics.Web.Tests/Analytics.Web.Tests.csproj" />
+    <Project Path="tests/AppHost.Tests/AppHost.Tests.csproj" />
+    <Project Path="tests/Proxies.Common.Tests/Proxies.Common.Tests.csproj" />
+  </Folder>
+</Solution>

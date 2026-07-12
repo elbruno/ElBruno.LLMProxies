@@ -1,0 +1,28 @@
+# Squad: ignore runtime state (logs, inbox, sessions)
+.squad/orchestration-log/
+.squad/log/
+.squad/decisions/inbox/
+.squad/sessions/
+.squad/.scratch/
+.squad/.cache/
+# Squad: SubSquad activation file (local to this machine)
+.squad-workstream
+
+# .NET build artifacts
+**/bin/
+**/obj/
+*.user
+*.suo
+*.rsuser
+
+# SQLite runtime databases
+App_Data/
+*.db
+*.db-shm
+*.db-wal
+
+# Tooling / session artifacts (not part of the project)
+.playwright-cli/
+.playwright/
+.agents/
+.github/skills/

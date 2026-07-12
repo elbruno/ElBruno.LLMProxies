@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Analytics.Api</AssemblyName>
+    <RootNamespace>Analytics.Api</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.Protobuf" Version="3.31.1" />
+    <PackageReference Include="Grpc.Tools" Version="2.76.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.9" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.9">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.9" />
+    <PackageReference Include="Microsoft.OpenApi" Version="2.10.0" />
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\proxies\Proxies.ServiceDefaults\Proxies.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Protobuf Include="OtlpProto\opentelemetry\proto\common\v1\common.proto" ProtoRoot="OtlpProto" GrpcServices="None" />
+    <Protobuf Include="OtlpProto\opentelemetry\proto\resource\v1\resource.proto" ProtoRoot="OtlpProto" GrpcServices="None" />
+    <Protobuf Include="OtlpProto\opentelemetry\proto\trace\v1\trace.proto" ProtoRoot="OtlpProto" GrpcServices="None" />
+    <Protobuf Include="OtlpProto\opentelemetry\proto\collector\trace\v1\trace_service.proto" ProtoRoot="OtlpProto" GrpcServices="None" />
+  </ItemGroup>
+
+</Project>
