@@ -4,6 +4,8 @@
 [![Aspire](https://img.shields.io/badge/Aspire-13.4-blueviolet?logo=microsoft)](https://aspire.dev)
 [![License MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
+GitHub repository: **https://github.com/elbruno/ElBruno.LLMProxies**
+
 Standalone OpenAI-compatible BYOK proxies plus usage analytics:
 
 - **OllamaProxy** (`:5099`)
