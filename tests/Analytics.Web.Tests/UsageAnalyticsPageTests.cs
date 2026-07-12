@@ -6,7 +6,7 @@ namespace Analytics.Web.Tests;
 public sealed class UsageAnalyticsPageTests
 {
     [Fact]
-    public async Task RootPage_RendersSummaryAndCostLabels()
+    public async Task RootPage_RendersCurrentEventsAndCostLabels()
     {
         using var factory = new AnalyticsWebApplicationFactory(new StubAnalyticsClient(
             summary: new UsageTelemetrySummaryResponse(
@@ -33,13 +33,13 @@ public sealed class UsageAnalyticsPageTests
         var client = factory.CreateClient();
         var html = await client.GetStringAsync("/");
 
-        Assert.Contains("Usage Analytics", html);
+        Assert.Contains("Current Events", html);
         Assert.Contains("1,500", html);
         Assert.Contains("Estimated USD: $0.0025", html);
         Assert.Contains("Partial estimate: $0.0010 (1 unpriced event)", html);
         Assert.Contains("Token-only: Ollama", html);
-        Assert.Contains("Pricing catalog snapshot", html);
-        Assert.Contains("Refresh Azure Retail Prices", html);
+        Assert.Contains("Auto-refresh", html);
+        Assert.Contains("Enabled (15s)", html);
     }
 
     [Fact]
@@ -63,7 +63,6 @@ public sealed class UsageAnalyticsPageTests
         var html = await client.GetStringAsync("/");
 
         Assert.Contains("No usage telemetry yet", html);
-        Assert.Contains("No pricing cards are configured", html);
     }
 
     [Fact]
@@ -78,6 +77,60 @@ public sealed class UsageAnalyticsPageTests
 
         Assert.Contains("Usage summary unavailable", html);
         Assert.Contains("summary unavailable", html);
+    }
+
+    [Fact]
+    public async Task PricesPage_RendersPricingCatalog()
+    {
+        using var factory = new AnalyticsWebApplicationFactory(new StubAnalyticsClient(
+            summary: new UsageTelemetrySummaryResponse(
+                FromUtc: DateTimeOffset.UtcNow.AddHours(-1),
+                ToUtc: DateTimeOffset.UtcNow,
+                EventCount: 0,
+                InputTokens: 0,
+                OutputTokens: 0,
+                TotalTokens: 0,
+                EstimatedUsdTotal: 0,
+                HasEstimateGaps: false,
+                EstimateDisclaimer: "Estimated USD is for planning only and is not billed cost. Unknown rates remain token-only.",
+                Rows: []),
+            pricingCards:
+            [
+                new UsagePricingCardResponse(1, "azure_openai", "gpt-5-mini", "chat", 1, 2, DateTimeOffset.UtcNow.AddDays(-1), null, "azure-retail-prices-api", "prices", null, false, "tests", DateTimeOffset.UtcNow)
+            ]));
+
+        var client = factory.CreateClient();
+        var html = await client.GetStringAsync("/prices");
+
+        Assert.Contains("Azure Model Prices", html);
+        Assert.Contains("Pricing catalog snapshot", html);
+        Assert.Contains("Refresh Azure Retail Prices", html);
+        Assert.Contains("gpt-5-mini", html);
+    }
+
+    [Fact]
+    public async Task SettingsPage_RendersAutoRefreshSettings()
+    {
+        using var factory = new AnalyticsWebApplicationFactory(new StubAnalyticsClient(
+            summary: new UsageTelemetrySummaryResponse(
+                FromUtc: DateTimeOffset.UtcNow.AddHours(-1),
+                ToUtc: DateTimeOffset.UtcNow,
+                EventCount: 0,
+                InputTokens: 0,
+                OutputTokens: 0,
+                TotalTokens: 0,
+                EstimatedUsdTotal: 0,
+                HasEstimateGaps: false,
+                EstimateDisclaimer: "Estimated USD is for planning only and is not billed cost. Unknown rates remain token-only.",
+                Rows: []),
+            pricingCards: []));
+
+        var client = factory.CreateClient();
+        var html = await client.GetStringAsync("/settings");
+
+        Assert.Contains("Settings", html);
+        Assert.Contains("Current events auto-refresh", html);
+        Assert.Contains("Refresh interval (seconds)", html);
     }
 
     [Fact]

@@ -1,0 +1,60 @@
+@page "/settings"
+@inject DashboardSettingsState DashboardSettings
+
+<PageTitle>Settings</PageTitle>
+
+<section class="page-header">
+    <div>
+        <h1>Settings</h1>
+        <p class="muted">Configure live telemetry refresh behavior.</p>
+    </div>
+</section>
+
+<section class="card" aria-labelledby="refresh-settings-heading">
+    <div class="page-header">
+        <div>
+            <h2 id="refresh-settings-heading">Current events auto-refresh</h2>
+            <p class="muted">Used by the Current Events page to keep values accurate.</p>
+        </div>
+    </div>
+
+    <label class="checkbox-row">
+        <input type="checkbox" @bind="DashboardSettings.AutoRefreshEnabled" />
+        <span>Enable automatic refresh</span>
+    </label>
+
+    <div class="form-grid" style="margin-top: 1rem;">
+        <label>
+            Refresh interval (seconds)
+            <input type="number" min="5" max="300" @bind="_intervalSeconds" />
+        </label>
+    </div>
+
+    <div style="margin-top: 1rem;">
+        <button type="button" @onclick="SaveSettings">Save settings</button>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(_statusMessage))
+    {
+        <p class="status-good" role="status" aria-live="polite" style="margin-top: 0.75rem; padding: 0.45rem 0.65rem; border-radius: 0.35rem;">
+            @_statusMessage
+        </p>
+    }
+</section>
+
+@code {
+    private int _intervalSeconds;
+    private string? _statusMessage;
+
+    protected override void OnInitialized()
+    {
+        _intervalSeconds = DashboardSettings.AutoRefreshIntervalSeconds;
+    }
+
+    private void SaveSettings()
+    {
+        DashboardSettings.AutoRefreshIntervalSeconds = _intervalSeconds;
+        _intervalSeconds = DashboardSettings.AutoRefreshIntervalSeconds;
+        _statusMessage = $"Settings saved. Auto-refresh interval: {DashboardSettings.AutoRefreshIntervalSeconds} seconds.";
+    }
+}
