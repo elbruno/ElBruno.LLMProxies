@@ -11,6 +11,8 @@ How ElBruno.LLMProxies work is routed across the confirmed Matrix squad.
 | Blazor analytics experience and UI contracts | Trinity | Analytics.Web pages, dashboard components, API client wiring, disclaimer surfaces |
 | Aspire, OTel Collector, service defaults, operations | Dozer | AppHost wiring, OTLP fan-out, health endpoints, startup/runtime operations |
 | Aspire architecture correctness and official guidance validation | Tank | Validate AppHost and Aspire CLI decisions against https://aspire.dev documentation, review orchestration trade-offs |
+| Developer experience, README, docs UX, visual assets | Switch | README rewrites, onboarding flow, screenshots, badges, docs structure, quickstart clarity |
+| DevRel, storytelling, docs narrative, supporting materials and live-demo topic planning | Seraph | README/docs narrative alignment, workshop flow outlines, live slides topic planning, onboarding message clarity |
 | Testing, integration coverage, runtime verification | Link | Unit/integration tests, smoke checks, regression coverage, phase validation |
 | Backlog monitoring and next-work nudges | Ralph | Queue scans, local backlog review, stalled work detection, follow-up routing |
 | Session logging and decision consolidation | Scribe | `.squad/log/`, `.squad/decisions.md`, `.squad/orchestration-log/`, cross-agent history sync |
@@ -26,6 +28,8 @@ How ElBruno.LLMProxies work is routed across the confirmed Matrix squad.
 | `squad:trinity` | Pick up Blazor and frontend work | Trinity |
 | `squad:dozer` | Pick up platform and observability work | Dozer |
 | `squad:tank` | Pick up Aspire architecture validation work | Tank |
+| `squad:switch` | Pick up developer experience and docs UX work | Switch |
+| `squad:seraph` | Pick up storytelling and supporting material planning work | Seraph |
 | `squad:link` | Pick up testing and validation work | Link |
 | `squad:rai` | Pick up RAI review work | Rai |
 

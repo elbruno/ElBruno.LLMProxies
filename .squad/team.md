@@ -17,6 +17,8 @@
 | Trinity | Frontend Dev | `.squad/agents/trinity/charter.md` | ✅ Active |
 | Dozer | Platform Engineer | `.squad/agents/dozer/charter.md` | ✅ Active |
 | Tank | Aspire Expert | `.squad/agents/tank/charter.md` | ✅ Active |
+| Switch | Developer Experience Engineer | `.squad/agents/switch/charter.md` | ✅ Active |
+| Seraph | DevRel & Storytelling Engineer | `.squad/agents/seraph/charter.md` | ✅ Active |
 | Link | Tester | `.squad/agents/link/charter.md` | ✅ Active |
 | Scribe | Session Logger | `.squad/agents/scribe/charter.md` | 📋 Silent |
 | Ralph | Work Monitor | `.squad/agents/ralph/charter.md` | 🔄 Monitor |

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElBruno.LLMProxies — 5-minute demo</title>
+  <link rel="stylesheet" href="./llmproxies-5min-light.css" />
+</head>
+<body>
+  <div class="progress-wrap" aria-hidden="true">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <main class="deck" id="deck" role="main" aria-label="Slide deck">
+    <section class="slide active" data-notes="Open with value proposition. Position this as BYOK + observability in one stack.">
+      <p class="kicker">ElBruno.LLMProxies</p>
+      <h1>OpenAI-compatible BYOK proxies with usage analytics</h1>
+      <p class="subtitle">A 5-minute walkthrough: why this exists, how it is wired, how Copilot connects, and how you measure usage.</p>
+      <div class="pill-row">
+        <span class="pill">.NET 10</span>
+        <span class="pill">Aspire</span>
+        <span class="pill">OpenAI-compatible APIs</span>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Frame the user problem and the expected business/engineering outcome.">
+      <p class="kicker">Why this repo</p>
+      <h2>Teams need control and visibility</h2>
+      <ul class="bullet-list">
+        <li><strong>BYOK control:</strong> choose your endpoint and credentials.</li>
+        <li><strong>Standard client path:</strong> keep OpenAI-compatible integration patterns.</li>
+        <li><strong>Usage insight:</strong> track request volume, model mix, and cost trends.</li>
+      </ul>
+      <p class="callout">Own the request path and measure the outcome.</p>
+    </section>
+
+    <section class="slide" data-notes="Walk the architecture left-to-right: clients, proxy layer, analytics, and Aspire orchestration.">
+      <p class="kicker">Architecture view</p>
+      <h2>Request path + analytics path + orchestration</h2>
+      <div class="arch-grid">
+        <div class="arch-box client">VS Code Copilot<br/>or compatible client</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-box proxy">OpenAI-compatible Proxy Layer<br/><small>Ollama / Foundry / Foundry Local</small></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-box api">Analytics.Api + SQLite</div>
+      </div>
+      <div class="arch-grid second">
+        <div class="arch-box apphost">Aspire AppHost orchestrates all services</div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-box web">Analytics.Web dashboard</div>
+      </div>
+    </section>
+
+    <section class="slide" data-notes="Show command and live service readiness in dashboard or logs.">
+      <p class="kicker">Quickstart</p>
+      <h2>Run the full stack locally in seconds</h2>
+      <pre><code>aspire start --apphost .\src\AppHost\AppHost.csproj --non-interactive</code></pre>
+      <p class="subtitle">Optional full telemetry mode:</p>
+      <pre><code>$env:Parameters__TelemetryMode='full'
+aspire start --apphost .\src\AppHost\AppHost.csproj --non-interactive</code></pre>
+      <p class="callout">Show services healthy in Aspire.</p>
+    </section>
+
+    <section class="slide" data-notes="Focus on endpoint + key ownership. Emphasize that client behavior stays familiar.">
+      <p class="kicker">BYOK in Copilot</p>
+      <h2>Point Copilot to your OpenAI-compatible proxy endpoint</h2>
+      <ol class="step-list">
+        <li>Configure Copilot/client endpoint to the selected proxy URL.</li>
+        <li>Use your own key/credentials (BYOK).</li>
+        <li>Keep provider routing decisions in proxy configuration.</li>
+      </ol>
+      <p class="callout">Same client pattern, your endpoint control.</p>
+    </section>
+
+    <section class="slide" data-notes="Run a real prompt and immediately switch to dashboard to prove observability.">
+      <p class="kicker">Live demo</p>
+      <h2>Send one prompt, then inspect analytics</h2>
+      <ul class="bullet-list">
+        <li>Trigger a prompt from Copilot or test client.</li>
+        <li>Open <strong>Analytics.Web</strong>.</li>
+        <li>Show request count, model/provider split, and usage trends.</li>
+      </ul>
+      <p class="callout">Every request becomes a measurable signal.</p>
+    </section>
+
+    <section class="slide" data-notes="Summarize operational outcomes and practical impact for teams.">
+      <p class="kicker">Operational value</p>
+      <h2>Beyond forwarding: reliability and tuning feedback</h2>
+      <ul class="bullet-list">
+        <li>Health and telemetry surfaces for faster troubleshooting.</li>
+        <li>Architecture boundaries reduce integration risk.</li>
+        <li>Usage data supports cost/performance decisions.</li>
+      </ul>
+    </section>
+
+    <section class="slide" data-notes="Finish with a clear CTA and next step.">
+      <p class="kicker">Wrap-up</p>
+      <h2>Get started in 3 steps</h2>
+      <ol class="step-list">
+        <li>Clone and run AppHost.</li>
+        <li>Configure Copilot/client to the proxy endpoint (BYOK).</li>
+        <li>Review analytics and iterate.</li>
+      </ol>
+      <p class="callout">Own the path from prompt to insight.</p>
+    </section>
+  </main>
+
+  <aside class="notes-panel" id="notesPanel" aria-live="polite"></aside>
+
+  <div class="nav-bar" aria-label="Slide navigation">
+    <button type="button" class="nav-btn" id="prevBtn">← Prev</button>
+    <span class="counter" id="counter">1 / 8</span>
+    <button type="button" class="nav-btn" id="nextBtn">Next →</button>
+  </div>
+
+  <div class="hint">Arrow keys / Space to navigate · F fullscreen · N presenter notes</div>
+
+  <script src="./llmproxies-5min-light.js"></script>
+</body>
+</html>
