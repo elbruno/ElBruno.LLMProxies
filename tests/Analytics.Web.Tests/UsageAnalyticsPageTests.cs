@@ -23,7 +23,8 @@ public sealed class UsageAnalyticsPageTests
                 [
                     new UsageTelemetrySummaryRowResponse("FoundryProxy", "azure_openai", "gpt-5-mini", 2, 700, 300, 1000, true, 0.0025, null, false, 2, 0),
                     new UsageTelemetrySummaryRowResponse("FoundryProxy", "azure_openai", "gpt-4.1", 2, 700, 300, 1000, false, 0.001, "partial-rate-coverage", true, 1, 1),
-                    new UsageTelemetrySummaryRowResponse("OllamaProxy", "ollama", "llama3.1", 1, 300, 200, 500, false, null, "provider-not-supported", false, 0, 1)
+                    new UsageTelemetrySummaryRowResponse("OllamaProxy", "ollama", "llama3.1", 1, 300, 200, 500, false, null, "provider-not-supported", false, 0, 1),
+                    new UsageTelemetrySummaryRowResponse("FoundryLocalProxy", "foundry_local", "phi-4-mini-instruct-cuda-gpu:5", 1, 80, 20, 100, false, null, "provider-not-supported", false, 0, 1, "qwen3.5", "phi-4-mini-instruct-cuda-gpu:5")
                 ]),
             pricingCards:
             [
@@ -38,6 +39,8 @@ public sealed class UsageAnalyticsPageTests
         Assert.Contains("Estimated USD: $0.0025", html);
         Assert.Contains("Partial estimate: $0.0010 (1 unpriced event)", html);
         Assert.Contains("Token-only: Ollama", html);
+        Assert.Contains("qwen3.5", html);
+        Assert.Contains("served as phi-4-mini-instruct-cuda-gpu:5", html);
         Assert.Contains("Auto-refresh", html);
         Assert.Contains("Enabled (15s)", html);
     }

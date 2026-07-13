@@ -8,6 +8,10 @@
     "  %APPDATA%\\Code - Insiders\\User\\chatLanguageModels.json  (insiders)",
     "  (create the file if it does not exist — the value is a JSON array)",
     "",
+    "IMPORTANT model-id rule:",
+    "  Use an EXACT alias from GET http://localhost:5101/v1/models (or foundry model list).",
+    "  Example: qwen3.5-2b-text is valid, qwen3.5 is not.",
+    "",
     "STEP 3 — add the settings.json block to your VS Code user settings.json:",
     "  Command Palette (Ctrl+Shift+P) → Preferences: Open User Settings (JSON)",
     "",
@@ -18,10 +22,10 @@
     "  settings.json block → Agent mode (requires github.copilot.chat.customModels",
     "                        AND both utility model settings)",
     "",
-    "IMPORTANT: Do NOT use 'copilot-utility-small' as a BYOK model ID.",
-    "  That string is VS Code's internal model name. Using it as a BYOK model ID",
-    "  creates a circular lookup that VS Code cannot resolve.",
-    "  Use 'phi-4-mini' for both chat.utilityModel and chat.utilitySmallModel."
+    "IMPORTANT: Utility settings now require '${vendor}/${id}' format.",
+    "  Use 'customendpoint/phi-4-mini' (not plain 'phi-4-mini' and not",
+    "  'copilot-utility-small'). VS Code ignores malformed values and then falls",
+    "  back to the internal utility id, which causes the BYOK error."
   ],
 
   "_block1_chatLanguageModels_comment": [
@@ -50,8 +54,8 @@
   "_block2_settings_json_comment": [
     "Add the three keys below to your VS Code settings.json.",
     "All three are required for Agent mode to work with BYOK.",
-    "chat.utilityModel and chat.utilitySmallModel must match your BYOK model ID,",
-    "NOT the internal 'copilot-utility-small' name."
+    "chat.utilityModel and chat.utilitySmallModel must use '${vendor}/${id}'.",
+    "For this proxy: customendpoint/phi-4-mini."
   ],
   "github.copilot.chat.customModels": [
     {
@@ -61,6 +65,6 @@
       "authType": "none"
     }
   ],
-  "chat.utilityModel": "phi-4-mini",
-  "chat.utilitySmallModel": "phi-4-mini"
+  "chat.utilityModel": "customendpoint/phi-4-mini",
+  "chat.utilitySmallModel": "customendpoint/phi-4-mini"
 }

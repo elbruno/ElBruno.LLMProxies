@@ -123,6 +123,7 @@ var downloadEps = builder.Configuration.GetValue<bool?>("FoundryLocal:DownloadEx
 //   utility slot too. We advertise this synthetic alias from GET /v1/models and
 //   remap it to defaultModelAlias on the POST path.
 var utilityModelId = builder.Configuration["FoundryLocal:UtilityModelId"] ?? "copilot-utility-small";
+var autoLoadOnDemand = builder.Configuration.GetValue<bool?>("FoundryLocal:AutoLoadOnDemand") ?? true;
 
 // Register a named HttpClient for forwarding requests to the SDK's REST server.
 // Long timeout: LLM responses (especially non-streaming) can exceed 100 seconds.
@@ -252,21 +253,22 @@ if (downloadEps)
 // ---------------------------------------------------------------------------
 var catalog = await mgr.GetCatalogAsync();
 
-// Discover which of the known aliases actually exist in the Foundry Local catalog.
-// Used by GET /v1/models to show all available models in the UI dropdown (not just loaded ones).
-var knownCatalogAliases = new[] {
-    "phi-4-mini", "phi-4", "phi-3.5-mini", "phi-3-mini",
-    "llama-3.2-3b", "llama-3.2-1b", "mistral-7b-instruct", "phi-3.5-moe"
-};
-var catalogAliases = new List<string>();
-foreach (var a in knownCatalogAliases)
-{
-    var m = await catalog.GetModelAsync(a);
-    if (m is not null)
-        catalogAliases.Add(a);
-}
+// Discover all aliases that Foundry Local currently exposes on this machine.
+// This makes /v1/models align with `foundry model list` so users can paste model ids
+// directly into chatLanguageModels.json without proxy-side hardcoded allowlists.
+var catalogAliases = (await catalog.ListModelsAsync())
+    .Select(model => model.Alias)
+    .Where(alias => !string.IsNullOrWhiteSpace(alias))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .OrderBy(alias => alias, StringComparer.OrdinalIgnoreCase)
+    .ToList();
+
 if (catalogAliases.Count == 0)
-    catalogAliases.AddRange(knownCatalogAliases); // fallback if catalog lookup fails
+{
+    throw new InvalidOperationException(
+        "Foundry Local returned an empty model catalog. The proxy cannot validate BYOK model ids.");
+}
+
 logger.LogInformation("Foundry Local catalog: {Count} models available: {Models}",
     catalogAliases.Count, string.Join(", ", catalogAliases));
 
@@ -735,29 +737,115 @@ app.MapPost("/v1/chat/completions", async (HttpRequest request, HttpResponse res
             }
             else if (inCatalog)
             {
-                // Model is in the catalog but not loaded — return a clear error so the
-                // UI can offer a "Load model" button.
-                reqLogger.LogWarning("[model] '{Requested}' is in the catalog but not loaded", requestedModel);
-                response.StatusCode = 503;
-                response.ContentType = "application/json";
-                await response.WriteAsJsonAsync(new
+                if (!autoLoadOnDemand)
                 {
-                    error = new
+                    reqLogger.LogWarning("[model] '{Requested}' is in the catalog but not loaded", requestedModel);
+                    response.StatusCode = 503;
+                    response.ContentType = "application/json";
+                    await response.WriteAsJsonAsync(new
                     {
-                        message = $"Model '{requestedModel}' is available but not loaded. " +
-                                  $"Use POST /v1/models/{requestedModel}/load to load it on demand.",
-                        type    = "model_not_loaded",
-                        model   = requestedModel
+                        error = new
+                        {
+                            message = $"Model '{requestedModel}' is available but not loaded. " +
+                                      $"Use POST /v1/models/{requestedModel}/load to load it on demand.",
+                            type    = "model_not_loaded",
+                            model   = requestedModel
+                        }
+                    });
+                    return;
+                }
+
+                reqLogger.LogInformation("[model] '{Requested}' is in catalog but not loaded. Auto-loading now...", requestedModel);
+                await modelOpLock.WaitAsync(request.HttpContext.RequestAborted);
+                try
+                {
+                    // Re-check in case another request loaded it while we waited.
+                    lock (stateLock)
+                    {
+                        aliasToCanonical.TryGetValue(requestedModel, out canonicalId);
+                        inLoadedSet = loadedModelSet.Contains(requestedModel);
                     }
-                });
-                return;
+
+                    if (!inLoadedSet)
+                    {
+                        var sdkModel = await catalog.GetModelAsync(requestedModel, request.HttpContext.RequestAborted);
+                        if (sdkModel is null)
+                        {
+                            response.StatusCode = 404;
+                            response.ContentType = "application/json";
+                            await response.WriteAsJsonAsync(new
+                            {
+                                error = new
+                                {
+                                    message = $"Model '{requestedModel}' no longer exists in the Foundry Local catalog.",
+                                    type = "model_not_found",
+                                    model = requestedModel
+                                }
+                            });
+                            return;
+                        }
+
+                        await sdkModel.DownloadAsync(ct: request.HttpContext.RequestAborted);
+                        await sdkModel.LoadAsync(request.HttpContext.RequestAborted);
+
+                        lock (stateLock)
+                        {
+                            if (!loadedAliases.Contains(requestedModel, StringComparer.OrdinalIgnoreCase))
+                            {
+                                loadedModels.Add(sdkModel.Id);
+                                loadedAliases.Add(requestedModel);
+                            }
+
+                            aliasToCanonical[requestedModel] = sdkModel.Id;
+                            RebuildLoadedModelSet();
+                            canonicalId = sdkModel.Id;
+                        }
+                    }
+                }
+                finally
+                {
+                    modelOpLock.Release();
+                }
+
+                if (canonicalId is not null)
+                {
+                    jsonBody["model"] = canonicalId;
+                    bodyModified = true;
+                }
             }
             else
             {
-                // Unknown id (e.g. utility alias) — remap to first loaded canonical id.
-                reqLogger.LogInformation("[model] unknown '{Requested}' → fallback '{Fallback}'", requestedModel, fallbackCanonical);
-                jsonBody["model"] = fallbackCanonical;
-                bodyModified = true;
+                if (string.Equals(requestedModel, utilityModelId, StringComparison.OrdinalIgnoreCase))
+                {
+                    reqLogger.LogInformation("[model] utility alias '{Requested}' → fallback '{Fallback}'", requestedModel, fallbackCanonical);
+                    jsonBody["model"] = fallbackCanonical;
+                    bodyModified = true;
+                }
+                else
+                {
+                    var suggestions = catalogAliases
+                        .Where(alias => alias.Contains(requestedModel, StringComparison.OrdinalIgnoreCase))
+                        .Take(8)
+                        .ToArray();
+
+                    reqLogger.LogWarning("[model] unsupported alias '{Requested}'. Suggestions: {Suggestions}",
+                        requestedModel, suggestions.Length == 0 ? "(none)" : string.Join(", ", suggestions));
+
+                    response.StatusCode = 400;
+                    response.ContentType = "application/json";
+                    await response.WriteAsJsonAsync(new
+                    {
+                        error = new
+                        {
+                            message = $"Model '{requestedModel}' is not a Foundry Local alias on this machine.",
+                            type = "model_not_supported",
+                            model = requestedModel,
+                            suggestions,
+                            availableModelsEndpoint = "/v1/models"
+                        }
+                    });
+                    return;
+                }
             }
 
             if (isStreaming && GenAiUsageTelemetry.EnsureStreamUsageRequested(jsonBody))

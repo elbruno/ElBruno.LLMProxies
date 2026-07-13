@@ -99,7 +99,9 @@ public static class UsageEndpoints
                     hasEstimate ? estimateRow!.EstimateUnavailableReason : "rate-not-found",
                     hasEstimate && estimateRow!.IsPartialEstimate,
                     hasEstimate ? estimateRow!.PricedEventCount : 0,
-                    hasEstimate ? estimateRow!.UnpricedEventCount : row.EventCount);
+                    hasEstimate ? estimateRow!.UnpricedEventCount : row.EventCount,
+                    row.RequestModel,
+                    row.ResponseModel);
             }).ToList();
 
             return Results.Ok(new UsageTelemetrySummaryResponse(

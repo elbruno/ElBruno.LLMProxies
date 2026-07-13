@@ -196,22 +196,13 @@ Copilot custom model providers list:
         "vision": false,
         "maxInputTokens": 128000,
         "maxOutputTokens": 16000
-      },
-      {
-        "id": "copilot-utility-small",
-        "name": "Ollama utility (llama3.1:8b)",
-        "url": "http://localhost:5099/v1/chat/completions",
-        "toolCalling": false,
-        "vision": false,
-        "maxInputTokens": 128000,
-        "maxOutputTokens": 2048
       }
     ]
   }
 ]
 ```
 
-> **Why two model entries?**  
+> **Why utility settings too?**  
 > VS Code's agent surface uses a second "utility" model for background tasks
 > (chat titles, commit-message suggestions, rename hints).  When the main
 > model is BYOK, VS Code cannot use its built-in utility models and needs a
@@ -230,8 +221,8 @@ following two lines to your VS Code `settings.json` so the utility slot is
 satisfied (see Troubleshooting for why):
 
 ```json
-"chat.utilityModel":      "copilot-utility-small",
-"chat.utilitySmallModel": "copilot-utility-small"
+"chat.utilityModel":      "customendpoint/llama3.1:8b",
+"chat.utilitySmallModel": "customendpoint/llama3.1:8b"
 ```
 
 ### Serving multiple Ollama models from one proxy
@@ -319,13 +310,13 @@ Add these two lines to your VS Code `settings.json`
 (`Ctrl+Shift+P` → **Preferences: Open User Settings (JSON)**):
 
 ```json
-"chat.utilityModel":      "copilot-utility-small",
-"chat.utilitySmallModel": "copilot-utility-small"
+"chat.utilityModel":      "customendpoint/llama3.1:8b",
+"chat.utilitySmallModel": "customendpoint/llama3.1:8b"
 ```
 
-`copilot-utility-small` must be a model ID that is already registered in your
-`chatLanguageModels.json`.  The updated snippet in the **Register in VS Code**
-section above includes this entry — add it if you haven't already.
+`chat.utilityModel` and `chat.utilitySmallModel` must use `${vendor}/${id}`
+format. For this proxy that means `customendpoint/llama3.1:8b` (or another
+registered Ollama model under the same provider).
 
 **Why this works:** VS Code forwards utility requests to your proxy with
 `model: "copilot-utility-small"`.  The proxy sees the unknown ID and — because
@@ -373,8 +364,8 @@ to use.
 
 - [ ] `ollama pull llama3.1:8b` (model is downloaded)  
 - [ ] `dotnet run` in `samples\OllamaProxy` (proxy running on port 5099)  
-- [ ] `chatLanguageModels.json` has **both** model entries (main + utility)  
-- [ ] VS Code `settings.json` has `chat.utilitySmallModel: "copilot-utility-small"`  
+- [ ] `chatLanguageModels.json` has the selected BYOK model entry  
+- [ ] VS Code `settings.json` has `chat.utilitySmallModel: "customendpoint/llama3.1:8b"`  
 - [ ] Model picker → select **llama3.1:8b** → open agent surface → type "hi"  
 - [ ] Watch terminal: `[copilot ask]` for user turns + `[model rewrite]` for utility calls
 

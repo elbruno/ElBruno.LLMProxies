@@ -37,7 +37,9 @@ public sealed record UsageTelemetrySummaryRow(
     long EventCount,
     long InputTokens,
     long OutputTokens,
-    long TotalTokens);
+    long TotalTokens,
+    string? RequestModel = null,
+    string? ResponseModel = null);
 
 public sealed record UsageTelemetryEventWindowItem(
     DateTimeOffset OccurredAtUtc,
