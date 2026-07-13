@@ -192,6 +192,12 @@ h1, h2, h3 {
     background: linear-gradient(90deg, var(--ux-card-gradient-start) 0%, var(--ux-card-gradient-end) 100%);
 }
 
+.sticky-usage-band {
+    position: sticky;
+    top: 0.6rem;
+    z-index: 5;
+}
+
 .usage-band-header {
     display: flex;
     justify-content: space-between;
@@ -229,6 +235,12 @@ h1, h2, h3 {
 .usage-refresh-label,
 .secondary-card {
     margin-top: 0.85rem;
+}
+
+.view-mode-strip {
+    margin-top: 0.75rem;
+    padding-top: 0.7rem;
+    padding-bottom: 0.7rem;
 }
 
 .summary-grid {

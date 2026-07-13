@@ -1,19 +1,25 @@
 @page "/"
 @page "/usage-analytics"
+@page "/usage-breakdown"
 @inject IUsageTelemetryApiClient Api
 @inject DashboardSettingsState Settings
+@inject NavigationManager Navigation
 @implements IAsyncDisposable
 
-<PageTitle>Current Events</PageTitle>
+<PageTitle>@(IsBreakdownRoute ? "Usage Breakdown" : "Current Events")</PageTitle>
 
 <section class="page-header">
     <div class="compact-header">
-        <h1>Current Events</h1>
+        <h1>@(IsBreakdownRoute ? "Usage Breakdown" : "Current Events")</h1>
         <button type="button" class="icon-action-button" title="Refresh now" aria-label="Refresh now" @onclick="RefreshAsync" disabled="@_isLoading">
             ↻
         </button>
     </div>
-    <p class="muted compact-subtitle">Live usage telemetry across Foundry, Ollama, and Foundry Local with instant freshness and cost visibility.</p>
+    <p class="muted compact-subtitle">
+        @(IsBreakdownRoute
+            ? "Per-proxy and per-model telemetry focused view with the same live window and refresh behavior."
+            : "Live usage telemetry across Foundry, Ollama, and Foundry Local with instant freshness and cost visibility.")
+    </p>
 </section>
 
 <section class="card controls-strip compact-window-filter" aria-labelledby="window-heading">
@@ -52,7 +58,7 @@
     }
 </section>
 
-<section class="card current-usage-band" aria-labelledby="current-usage-heading">
+<section class="card current-usage-band @(_viewMode == AnalyticsDashboardViewMode.Breakdown ? "sticky-usage-band" : string.Empty)" aria-labelledby="current-usage-heading">
     <div class="usage-band-header">
         <div>
             <h2 id="current-usage-heading">Current usage</h2>
@@ -96,6 +102,23 @@
     </p>
 </section>
 
+<section class="card view-mode-strip" aria-labelledby="view-mode-heading">
+    <div class="page-header">
+        <div>
+            <h2 id="view-mode-heading">View mode</h2>
+            <p class="muted">Switch between high-level overview and model-level drilldown.</p>
+        </div>
+        @if (IsBreakdownRoute)
+        {
+            <span class="status-pill status-neutral">Dedicated route: /usage-breakdown</span>
+        }
+    </div>
+    <div class="window-buttons" role="tablist" aria-label="View mode">
+        <button type="button" class="@ViewModeButtonClass(AnalyticsDashboardViewMode.Overview)" @onclick='() => SetViewMode(AnalyticsDashboardViewMode.Overview)'>Overview</button>
+        <button type="button" class="@ViewModeButtonClass(AnalyticsDashboardViewMode.Breakdown)" @onclick='() => SetViewMode(AnalyticsDashboardViewMode.Breakdown)'>Breakdown</button>
+    </div>
+</section>
+
 @if (_isLoading)
 {
     <section class="card" role="status" aria-live="polite">
@@ -114,55 +137,58 @@ else
     }
     else if (_summary is not null)
     {
-        <section class="summary-grid compact-summary" aria-label="Overall usage summary">
-            <article class="card metric-card">
-                <h2>Events</h2>
-                <p class="metric">@_summary.EventCount</p>
-                <p class="muted">Requests with token telemetry</p>
-            </article>
-            <article class="card metric-card">
-                <h2>Input tokens</h2>
-                <p class="metric">@FormatLong(_summary.InputTokens)</p>
-            </article>
-            <article class="card metric-card">
-                <h2>Output tokens</h2>
-                <p class="metric">@FormatLong(_summary.OutputTokens)</p>
-            </article>
-            <article class="card metric-card">
-                <h2>Total tokens</h2>
-                <p class="metric">@FormatLong(_summary.TotalTokens)</p>
-            </article>
-            <article class="card metric-card">
-                <h2>Estimated USD</h2>
-                <p class="metric">@FormatUsd(_summary.EstimatedUsdTotal)</p>
-                <p class="muted">Estimate only; not billed cost.</p>
-            </article>
-        </section>
+        @if (_viewMode == AnalyticsDashboardViewMode.Overview)
+        {
+            <section class="summary-grid compact-summary" aria-label="Overall usage summary">
+                <article class="card metric-card">
+                    <h2>Events</h2>
+                    <p class="metric">@_summary.EventCount</p>
+                    <p class="muted">Requests with token telemetry</p>
+                </article>
+                <article class="card metric-card">
+                    <h2>Input tokens</h2>
+                    <p class="metric">@FormatLong(_summary.InputTokens)</p>
+                </article>
+                <article class="card metric-card">
+                    <h2>Output tokens</h2>
+                    <p class="metric">@FormatLong(_summary.OutputTokens)</p>
+                </article>
+                <article class="card metric-card">
+                    <h2>Total tokens</h2>
+                    <p class="metric">@FormatLong(_summary.TotalTokens)</p>
+                </article>
+                <article class="card metric-card">
+                    <h2>Estimated USD</h2>
+                    <p class="metric">@FormatUsd(_summary.EstimatedUsdTotal)</p>
+                    <p class="muted">Estimate only; not billed cost.</p>
+                </article>
+            </section>
 
-        <section class="card" aria-labelledby="freshness-heading">
-            <div class="page-header">
-                <div>
-                    <h2 id="freshness-heading">Freshness</h2>
-                    <p class="muted">Last successful refresh is tracked locally by the dashboard.</p>
+            <section class="card" aria-labelledby="freshness-heading">
+                <div class="page-header">
+                    <div>
+                        <h2 id="freshness-heading">Freshness</h2>
+                        <p class="muted">Last successful refresh is tracked locally by the dashboard.</p>
+                    </div>
+                    <span class="status-pill @FreshnessClass()">@FreshnessLabel()</span>
                 </div>
-                <span class="status-pill @FreshnessClass()">@FreshnessLabel()</span>
-            </div>
-            <p>
-                Last refreshed:
-                <strong>@(_lastSuccessfulRefreshUtc is null ? "never" : FormatUtc(_lastSuccessfulRefreshUtc.Value))</strong>
-            </p>
-            <p>
-                Data window:
-                <strong>@FormatUtc(_summary.FromUtc)</strong>
-                to
-                <strong>@FormatUtc(_summary.ToUtc)</strong>
-            </p>
-            <p class="muted">@_summary.EstimateDisclaimer</p>
-            @if (_summary.HasEstimateGaps)
-            {
-                <p class="warning-text">Some events are unpriced. The displayed total includes valid partial estimates only.</p>
-            }
-        </section>
+                <p>
+                    Last refreshed:
+                    <strong>@(_lastSuccessfulRefreshUtc is null ? "never" : FormatUtc(_lastSuccessfulRefreshUtc.Value))</strong>
+                </p>
+                <p>
+                    Data window:
+                    <strong>@FormatUtc(_summary.FromUtc)</strong>
+                    to
+                    <strong>@FormatUtc(_summary.ToUtc)</strong>
+                </p>
+                <p class="muted">@_summary.EstimateDisclaimer</p>
+                @if (_summary.HasEstimateGaps)
+                {
+                    <p class="warning-text">Some events are unpriced. The displayed total includes valid partial estimates only.</p>
+                }
+            </section>
+        }
 
         <section class="card" aria-labelledby="breakdown-heading">
             <div class="page-header">
@@ -265,12 +291,22 @@ else
     private bool _isLoading;
     private bool _isRefreshing;
     private bool _showWindowDetails;
+    private bool _isBreakdownRoute;
     private DateTimeOffset? _lastSuccessfulRefreshUtc;
     private string _summaryWindowLabel = "Last 24 hours";
     private Task? _autoRefreshLoopTask;
+    private AnalyticsDashboardViewMode _viewMode = AnalyticsDashboardViewMode.Overview;
+
+    private bool IsBreakdownRoute => _isBreakdownRoute;
 
     protected override async Task OnInitializedAsync()
     {
+        _isBreakdownRoute = string.Equals(new Uri(Navigation.Uri).AbsolutePath, "/usage-breakdown", StringComparison.OrdinalIgnoreCase);
+        if (_isBreakdownRoute)
+        {
+            _viewMode = AnalyticsDashboardViewMode.Breakdown;
+        }
+
         await RefreshAsync();
         _autoRefreshLoopTask = Task.Run(AutoRefreshLoopAsync);
     }
@@ -316,6 +352,8 @@ else
     }
 
     private void ToggleWindowDetails() => _showWindowDetails = !_showWindowDetails;
+
+    private void SetViewMode(AnalyticsDashboardViewMode mode) => _viewMode = mode;
 
     private async Task RefreshAsync()
     {
@@ -472,6 +510,9 @@ else
     private string PresetButtonClass(AnalyticsTimeWindowPreset preset) =>
         _preset == preset ? "status-pill status-good window-button active" : "status-pill status-neutral window-button";
 
+    private string ViewModeButtonClass(AnalyticsDashboardViewMode mode) =>
+        _viewMode == mode ? "status-pill status-good window-button active" : "status-pill status-neutral window-button";
+
     private string FreshnessLabel()
     {
         if (_lastSuccessfulRefreshUtc is null)
@@ -539,5 +580,11 @@ else
         Last24Hours,
         Last7Days,
         Custom
+    }
+
+    private enum AnalyticsDashboardViewMode
+    {
+        Overview,
+        Breakdown
     }
 }
