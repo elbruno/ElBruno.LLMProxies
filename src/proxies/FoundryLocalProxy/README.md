@@ -79,18 +79,15 @@ Open **Command Palette → Preferences: Open User Settings (JSON)** and add:
       "url": "http://localhost:5101/v1/chat/completions",
       "modelListUrl": "http://localhost:5101/v1/models",
       "authType": "none"
-    },
-    {
-      "id": "copilot-utility-small",
-      "name": "Phi-4 Mini Utility (Foundry Local)",
-      "url": "http://localhost:5101/v1/chat/completions",
-      "modelListUrl": "http://localhost:5101/v1/models",
-      "authType": "none"
     }
   ],
-  "chat.utilitySmallModel": "copilot-utility-small"
+  "chat.utilityModel": "customendpoint/phi-4-mini",
+  "chat.utilitySmallModel": "customendpoint/phi-4-mini"
 }
 ```
+
+`chat.utilityModel` and `chat.utilitySmallModel` must use `${vendor}/${id}` format.
+For this proxy use `customendpoint/phi-4-mini`.
 
 A ready-to-paste copy of this snippet is in `vscode-settings.json` next to this README.
 
@@ -105,6 +102,7 @@ using the standard ASP.NET Core double-underscore separator:
 |---------|---------|---------|-------------|
 | `FoundryLocal:DefaultModel` | `phi-4-mini` | `FoundryLocal__DefaultModel` | Model alias to download + load at startup |
 | `FoundryLocal:AdditionalModels` | `[]` | `FoundryLocal__AdditionalModels__0=...` | Extra model aliases to load alongside DefaultModel |
+| `FoundryLocal:AutoLoadOnDemand` | `true` | `FoundryLocal__AutoLoadOnDemand` | Auto-download/load catalog models the first time VS Code requests them |
 | `FoundryLocal:InternalPort` | `55588` | `FoundryLocal__InternalPort` | Preferred port for SDK internal REST server (auto-falls back to a free loopback port if busy) |
 | `FoundryLocal:UtilityModelId` | `copilot-utility-small` | `FoundryLocal__UtilityModelId` | Synthetic alias for VS Code utility model slot |
 | `FoundryLocal:DownloadExecutionProviders` | `true` | `FoundryLocal__DownloadExecutionProviders` | Auto-download GPU/NPU ONNX Runtime extensions |
@@ -132,8 +130,12 @@ Switch between them in VS Code without restarting the proxy.
 | `llama-3.2-3b` | 3B | Ultra-fast, very lightweight | ~1.8 GB |
 | `mistral-7b-instruct` | 7B | Strong instruction following | ~4.1 GB |
 | `qwen2.5-0.5b` | 0.5B | Ultra-light, fastest startup | ~0.4 GB |
+| `qwen3.5-2b-text` | 2B | Qwen 3.5 text chat | ~1.3 GB |
 
 Run `foundry model list` (if CLI is installed) to see the full catalog for your hardware.
+
+> Use the **exact alias** (for example `qwen3.5-2b-text`, not `qwen3.5`).  
+> The proxy now returns helpful suggestions for unknown aliases and exposes the complete catalog through `GET /v1/models`.
 
 ---
 

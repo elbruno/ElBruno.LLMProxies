@@ -50,8 +50,9 @@
                     @if (proxy == ProxyConfig.FoundryLocal)
                     {
                         <p class="small text-muted mt-2 mb-0">
-                            💡 Add more loaded models to the <code>models</code> array (one entry per model alias).
-                            Use the <a href="/models">🗂 Models</a> page to see what is available on this machine.
+                            💡 Add more models to the <code>models</code> array using an <strong>exact alias</strong> from
+                            <code>http://localhost:5101/v1/models</code> (for example <code>qwen3.5-2b-text</code>, not <code>qwen3.5</code>).
+                            The proxy auto-loads catalog models on first use. Use the <a href="/models">🗂 Models</a> page to browse aliases.
                         </p>
                     }
                     @if (proxy == ProxyConfig.Foundry)
@@ -106,7 +107,7 @@
 <!-- Utility model section -->
 <div class="card mb-4 border-info">
     <div class="card-header fw-semibold text-info-emphasis bg-info-subtle">
-        Configure the Copilot utility model (optional)
+        Configure the Copilot utility model (required for Agent mode)
     </div>
     <div class="card-body small">
         <p class="mb-2">
@@ -114,12 +115,13 @@
             messages, rename hints, and branch names. When you're using only BYOK models (no GitHub Copilot plan),
             you must also configure these or utility features are unavailable.
         </p>
-        <p class="mb-1">Add to VS Code <code>settings.json</code>:</p>
-        <pre class="bg-light p-2 rounded border small mb-2" style="white-space:pre-wrap">"chat.utilityModel":      "phi-4-mini",
-"chat.utilitySmallModel": "phi-4-mini"</pre>
+        <p class="mb-1">Add to VS Code <code>settings.json</code> (must be <code>vendor/id</code> format):</p>
+        <pre class="bg-light p-2 rounded border small mb-2" style="white-space:pre-wrap">"chat.utilityModel":      "customendpoint/phi-4-mini",
+"chat.utilitySmallModel": "customendpoint/phi-4-mini"</pre>
         <p class="mb-0 text-muted">
-            Each proxy also accepts the alias <code>copilot-utility-small</code> — it is remapped to the
-            default model automatically, so VS Code's auto-routing works without extra config.
+            Do <strong>not</strong> set these to plain model IDs like <code>phi-4-mini</code> or to
+            <code>copilot-utility-small</code>. VS Code ignores malformed values and falls back to the internal
+            utility ID, which triggers the BYOK error.
             <a href="https://code.visualstudio.com/docs/agent-customization/language-models#_change-the-model-for-utility-tasks"
                target="_blank" rel="noopener">Docs: utility model settings →</a>
         </p>
@@ -238,17 +240,10 @@
                       "id": "phi-4-mini",
                       "name": "Phi 4 Mini (Foundry Local)",
                       "url": "http://localhost:5101/v1/chat/completions",
+                      "modelListUrl": "http://localhost:5101/v1/models",
                       "toolCalling": true,
                       "maxInputTokens": 128000,
                       "maxOutputTokens": 4096
-                    },
-                    {
-                      "id": "copilot-utility-small",
-                      "name": "Phi 4 Mini — utility (Foundry Local)",
-                      "url": "http://localhost:5101/v1/chat/completions",
-                      "toolCalling": false,
-                      "maxInputTokens": 128000,
-                      "maxOutputTokens": 512
                     }
                   ]
                 }

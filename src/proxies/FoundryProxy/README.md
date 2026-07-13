@@ -280,15 +280,6 @@ Copilot custom model providers list:
         "vision": false,
         "maxInputTokens": 128000,
         "maxOutputTokens": 16000
-      },
-      {
-        "id": "copilot-utility-small",
-        "name": "Azure Foundry utility (gpt-4o-mini)",
-        "url": "http://localhost:5100/v1/chat/completions",
-        "toolCalling": false,
-        "vision": false,
-        "maxInputTokens": 128000,
-        "maxOutputTokens": 2048
       }
     ]
   }
@@ -308,7 +299,7 @@ Replace `"gpt-4o-mini"` with your actual deployment name if it differs.
 > the VS Code client speaks only to `http://localhost:5100` — it never
 > knows (or needs to know) the Azure key.
 
-> **Why two model entries?**  
+> **Why utility settings too?**  
 > VS Code's agent surface uses a second "utility" model for background tasks
 > (chat titles, commit-message suggestions, rename hints).  When the main
 > model is BYOK, VS Code cannot use its built-in utility models and needs a
@@ -346,8 +337,8 @@ following two lines to your VS Code `settings.json` so the utility slot is
 satisfied:
 
 ```json
-"chat.utilityModel":      "copilot-utility-small",
-"chat.utilitySmallModel": "copilot-utility-small"
+"chat.utilityModel":      "customendpoint/gpt-4o-mini",
+"chat.utilitySmallModel": "customendpoint/gpt-4o-mini"
 ```
 
 ---
@@ -435,11 +426,11 @@ Usually means the deployment name or API version is wrong:
 
 See the explanation in [OllamaProxy/README.md](../OllamaProxy/README.md#no-utility-model-is-configured-for-copilot-utility-small) — the cause and fix are identical.  Summary:
 
-1. Add the `copilot-utility-small` entry to `chatLanguageModels.json` (snippet above).
+1. Keep `chatLanguageModels.json` with your BYOK model entries (no separate utility model entry required).
 2. Add to VS Code `settings.json`:
    ```json
-   "chat.utilityModel":      "copilot-utility-small",
-   "chat.utilitySmallModel": "copilot-utility-small"
+   "chat.utilityModel":      "customendpoint/gpt-4o-mini",
+   "chat.utilitySmallModel": "customendpoint/gpt-4o-mini"
    ```
 
 ### Utility model note

@@ -63,6 +63,31 @@ public sealed class UsageEndpointsIntegrationTests
     }
 
     [Fact]
+    public async Task Summary_PreservesRequestedAndServedModel_WhenProxyRemaps()
+    {
+        using var factory = AnalyticsApiWebApplicationFactory.Create();
+        var client = factory.CreateClient();
+
+        var remappedRequest = CreateRequest("remap-1", "FoundryLocalProxy", "foundry_local", 12, 6, 18) with
+        {
+            RequestModel = "qwen3.5",
+            ResponseModel = "phi-4-mini-instruct-cuda-gpu:5"
+        };
+        await client.PostAsJsonAsync("/usage/events", remappedRequest);
+
+        var from = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddHours(-2).ToString("O"));
+        var to = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddHours(2).ToString("O"));
+        var response = await client.GetAsync($"/usage/summary?fromUtc={from}&toUtc={to}");
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var row = payload.GetProperty("rows").EnumerateArray().Single();
+
+        Assert.Equal("phi-4-mini-instruct-cuda-gpu:5", row.GetProperty("model").GetString());
+        Assert.Equal("qwen3.5", row.GetProperty("requestModel").GetString());
+        Assert.Equal("phi-4-mini-instruct-cuda-gpu:5", row.GetProperty("responseModel").GetString());
+    }
+
+    [Fact]
     public async Task Summary_IncludesEstimatedUsd_ForCloudRowsWithRates()
     {
         using var factory = AnalyticsApiWebApplicationFactory.Create();

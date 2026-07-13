@@ -95,6 +95,37 @@ public sealed class UsageTelemetryStoreUnitTests
     }
 
     [Fact]
+    public async Task GetSummaryAsync_PreservesRequestedAndResponseModelWhenTheyDiffer()
+    {
+        await using var fixture = await SqliteFixture.CreateAsync();
+        var store = new UsageTelemetryStore(fixture.Context);
+        var now = DateTimeOffset.UtcNow;
+
+        await store.IngestAsync(
+            CreateRecord("model-remap", now) with
+            {
+                Proxy = "FoundryLocalProxy",
+                Provider = "foundry_local",
+                RequestModel = "qwen3.5",
+                ResponseModel = "phi-4-mini-instruct-cuda-gpu:5"
+            },
+            CancellationToken.None);
+
+        var summary = await store.GetSummaryAsync(
+            now.AddMinutes(-1),
+            now.AddMinutes(1),
+            null,
+            null,
+            null,
+            CancellationToken.None);
+
+        var row = Assert.Single(summary.Rows);
+        Assert.Equal("phi-4-mini-instruct-cuda-gpu:5", row.Model);
+        Assert.Equal("qwen3.5", row.RequestModel);
+        Assert.Equal("phi-4-mini-instruct-cuda-gpu:5", row.ResponseModel);
+    }
+
+    [Fact]
     public async Task PricingCatalogStore_CanonicalizesCardsAndMatchesEquivalentVersionFilter()
     {
         await using var fixture = await SqliteFixture.CreateAsync();

@@ -74,6 +74,8 @@ public sealed class UsageTelemetryStore(AnalyticsDbContext dbContext) : IUsageTe
             {
                 entity.Proxy,
                 entity.Provider,
+                entity.RequestModel,
+                entity.ResponseModel,
                 Model = entity.ResponseModel ?? entity.RequestModel
             })
             .Select(group => new UsageTelemetrySummaryRow(
@@ -83,7 +85,9 @@ public sealed class UsageTelemetryStore(AnalyticsDbContext dbContext) : IUsageTe
                 group.LongCount(),
                 group.Sum(item => item.InputTokens),
                 group.Sum(item => item.OutputTokens),
-                group.Sum(item => item.TotalTokens)))
+                group.Sum(item => item.TotalTokens),
+                group.Key.RequestModel,
+                group.Key.ResponseModel))
             .OrderByDescending(item => item.TotalTokens)
             .ToList();
 

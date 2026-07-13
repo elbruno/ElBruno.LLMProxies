@@ -214,7 +214,13 @@ else
                                         @foreach (var row in proxyGroup.Rows)
                                         {
                                             <tr>
-                                                <td>@row.Model</td>
+                                                <td>
+                                                    @ModelDisplay(row)
+                                                    @if (WasModelRemapped(row))
+                                                    {
+                                                        <div class="muted">served as @row.Model</div>
+                                                    }
+                                                </td>
                                                 <td>@row.Provider</td>
                                                 <td class="numeric">@row.EventCount</td>
                                                 <td class="numeric">@FormatLong(row.InputTokens)</td>
@@ -381,7 +387,7 @@ else
             .GroupBy(row => row.Proxy, StringComparer.OrdinalIgnoreCase)
             .Select(group => new ProxyGroupView(
                 group.Key,
-                group.OrderBy(row => row.Provider, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.Model, StringComparer.OrdinalIgnoreCase).ToList(),
+                group.OrderBy(row => row.Provider, StringComparer.OrdinalIgnoreCase).ThenBy(ModelDisplay, StringComparer.OrdinalIgnoreCase).ToList(),
                 group.Sum(row => row.TotalTokens)))
             .OrderBy(group => ProxySortOrder(group.Proxy))
             .ThenBy(group => group.Proxy, StringComparer.OrdinalIgnoreCase)
@@ -411,6 +417,20 @@ else
     private static string FormatUsd(double value) => value.ToString("C4", CultureInfo.GetCultureInfo("en-US"));
 
     private static string FormatUtc(DateTimeOffset value) => value.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture);
+
+    private static string ModelDisplay(UsageTelemetrySummaryRowResponse row)
+    {
+        if (WasModelRemapped(row))
+        {
+            return row.RequestModel!;
+        }
+
+        return row.Model;
+    }
+
+    private static bool WasModelRemapped(UsageTelemetrySummaryRowResponse row) =>
+        !string.IsNullOrWhiteSpace(row.RequestModel)
+        && !string.Equals(row.RequestModel, row.Model, StringComparison.OrdinalIgnoreCase);
 
     private static string CostLabel(UsageTelemetrySummaryRowResponse row)
     {

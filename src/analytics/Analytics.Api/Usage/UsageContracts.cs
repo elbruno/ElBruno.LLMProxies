@@ -47,7 +47,9 @@ public sealed record UsageTelemetrySummaryRowResponse(
     string? EstimateUnavailableReason,
     bool IsPartialEstimate,
     long PricedEventCount,
-    long UnpricedEventCount);
+    long UnpricedEventCount,
+    string? RequestModel = null,
+    string? ResponseModel = null);
 
 public sealed record UsagePricingCardResponse(
     long Id,
