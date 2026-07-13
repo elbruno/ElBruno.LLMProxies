@@ -3,6 +3,8 @@
 @using Microsoft.JSInterop
 @inject IHttpClientFactory HttpFactory
 @inject IJSRuntime JsRuntime
+@inject ProxyClient Client
+@using System.Text.Json
 
 <PageTitle>VS Code Setup — Proxies Test App</PageTitle>
 
@@ -20,6 +22,15 @@
     <strong>Language Models editor</strong> + <code>chatLanguageModels.json</code> format shown below.
     <a href="https://code.visualstudio.com/docs/agent-customization/language-models"
        target="_blank" rel="noopener">Official docs →</a>
+</div>
+
+<div class="alert alert-info py-2 small mb-3" role="alert">
+    <strong>How model discovery works:</strong>
+    Foundry Local models are discovered from <code>FoundryLocalProxy /v1/models</code> (catalog + loaded local models),
+    and Ollama models are discovered from <code>OllamaProxy /v1/models</code>, which reflects the local Ollama list
+    (equivalent to <code>ollama ls</code>). For Azure Foundry, enter deployment names manually from
+    <a href="https://ai.azure.com" target="_blank" rel="noopener">ai.azure.com</a> (Deployments).
+    Select or enter models in each card, then copy the generated provider JSON into <code>chatLanguageModels.json</code>.
 </div>
 
 <!-- Per-proxy config cards -->
@@ -54,14 +65,147 @@
                             <code>http://localhost:5101/v1/models</code> (for example <code>qwen3.5-2b-text</code>, not <code>qwen3.5</code>).
                             The proxy auto-loads catalog models on first use. Use the <a href="/models">🗂 Models</a> page to browse aliases.
                         </p>
+
+                        <div class="mt-3 pt-2 border-top">
+                            <div class="fw-semibold small mb-2">🧩 Generate Foundry Local JSON from selected models</div>
+                            @if (_foundryLocalModelsLoading)
+                            {
+                                <p class="small text-muted mb-2">Loading available local models…</p>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(_foundryLocalModelsError))
+                            {
+                                <div class="alert alert-warning py-2 small mb-2">
+                                    ⚠ Could not load local models: @_foundryLocalModelsError
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="small text-muted mb-1">Choose models to include:</div>
+                                <div class="d-flex flex-wrap gap-3 mb-2">
+                                    @foreach (var modelAlias in _foundryLocalAvailableModels)
+                                    {
+                                        <div class="form-check">
+                                            <input class="form-check-input"
+                                                   type="checkbox"
+                                                   id="@($"foundry-local-model-{modelAlias}")"
+                                                   checked="@_foundryLocalSelectedModels.Contains(modelAlias)"
+                                                   @onchange="(e) => ToggleFoundryLocalModel(modelAlias, e)" />
+                                            <label class="form-check-label small" for="@($"foundry-local-model-{modelAlias}")">
+                                                <code>@modelAlias</code>
+                                            </label>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="small text-muted mb-1">
+                                    Generated <code>chatLanguageModels.json</code> provider entry:
+                                </div>
+                                <div class="d-flex gap-2 align-items-start">
+                                    <pre class="flex-grow-1 bg-light p-2 rounded border small mb-0"
+                                         style="white-space:pre-wrap;word-break:break-all">@GetFoundryLocalGeneratedConfig()</pre>
+                                    <button class="btn btn-sm btn-outline-primary"
+                                            @onclick='() => CopyTextAsync(GetFoundryLocalGeneratedConfig(), "foundry-local-generated")'>📋 Copy</button>
+                                </div>
+                            }
+                        </div>
+                    }
+                    @if (proxy == ProxyConfig.Ollama)
+                    {
+                        <p class="small text-muted mt-2 mb-0">
+                            💡 Ollama model discovery uses <code>OllamaProxy /v1/models</code>, which mirrors your local
+                            Ollama installed model list (same source as <code>ollama ls</code>).
+                        </p>
+
+                        <div class="mt-3 pt-2 border-top">
+                            <div class="fw-semibold small mb-2">🧩 Generate Ollama JSON from selected local models</div>
+                            @if (_ollamaModelsLoading)
+                            {
+                                <p class="small text-muted mb-2">Loading local Ollama models…</p>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(_ollamaModelsError))
+                            {
+                                <div class="alert alert-warning py-2 small mb-2">
+                                    ⚠ Could not load Ollama models: @_ollamaModelsError
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="small text-muted mb-1">Choose models to include:</div>
+                                <div class="d-flex flex-wrap gap-3 mb-2">
+                                    @foreach (var modelId in _ollamaAvailableModels)
+                                    {
+                                        <div class="form-check">
+                                            <input class="form-check-input"
+                                                   type="checkbox"
+                                                   id="@($"ollama-model-{modelId}")"
+                                                   checked="@_ollamaSelectedModels.Contains(modelId)"
+                                                   @onchange="(e) => ToggleOllamaModel(modelId, e)" />
+                                            <label class="form-check-label small" for="@($"ollama-model-{modelId}")">
+                                                <code>@modelId</code>
+                                            </label>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="small text-muted mb-1">
+                                    Generated <code>chatLanguageModels.json</code> provider entry:
+                                </div>
+                                <div class="d-flex gap-2 align-items-start">
+                                    <pre class="flex-grow-1 bg-light p-2 rounded border small mb-0"
+                                         style="white-space:pre-wrap;word-break:break-all">@GetOllamaGeneratedConfig()</pre>
+                                    <button class="btn btn-sm btn-outline-primary"
+                                            @onclick='() => CopyTextAsync(GetOllamaGeneratedConfig(), "ollama-generated")'>📋 Copy</button>
+                                </div>
+                            }
+                        </div>
                     }
                     @if (proxy == ProxyConfig.Foundry)
                     {
                         <p class="small text-muted mt-2 mb-0">
-                            🔑 Replace <code>YOUR_AZURE_API_KEY</code> and <code>YOUR_DEPLOYMENT_NAME</code>
-                            with values from your Azure AI Foundry project.
+                            🔑 Enter one or more Azure deployment names (from your Foundry project), then copy the generated JSON.
+                            Replace <code>YOUR_AZURE_API_KEY</code> with your key.
                             See <a href="https://ai.azure.com" target="_blank" rel="noopener">ai.azure.com</a>.
                         </p>
+
+                        <div class="mt-3 pt-2 border-top">
+                            <div class="fw-semibold small mb-2">🧩 Generate Foundry JSON from typed deployment names</div>
+                            <div class="input-group input-group-sm mb-2">
+                                <input class="form-control"
+                                       placeholder="Type deployment name (example: gpt-4o-mini)"
+                                       @bind="_foundryDeploymentInput" />
+                                <button class="btn btn-outline-secondary" type="button" @onclick="AddFoundryDeployment">
+                                    Add
+                                </button>
+                            </div>
+                            @if (_foundryDeploymentNames.Count > 0)
+                            {
+                                <div class="d-flex flex-wrap gap-2 mb-2">
+                                    @foreach (var deployment in _foundryDeploymentNames)
+                                    {
+                                        <span class="badge text-bg-light border">
+                                            <code>@deployment</code>
+                                            <button class="btn btn-sm p-0 ms-1 border-0 bg-transparent"
+                                                    style="line-height:1"
+                                                    type="button"
+                                                    @onclick="() => RemoveFoundryDeployment(deployment)">✕</button>
+                                        </span>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <p class="small text-muted mb-2">
+                                    No deployment names added yet — the generated JSON will use <code>YOUR_DEPLOYMENT_NAME</code> placeholder.
+                                </p>
+                            }
+                            <div class="small text-muted mb-1">
+                                Generated <code>chatLanguageModels.json</code> provider entry:
+                            </div>
+                            <div class="d-flex gap-2 align-items-start">
+                                <pre class="flex-grow-1 bg-light p-2 rounded border small mb-0"
+                                     style="white-space:pre-wrap;word-break:break-all">@GetFoundryGeneratedConfig()</pre>
+                                <button class="btn btn-sm btn-outline-primary"
+                                        @onclick='() => CopyTextAsync(GetFoundryGeneratedConfig(), "foundry-generated")'>📋 Copy</button>
+                            </div>
+                        </div>
                     }
                 </div>
             </div>
@@ -174,11 +318,30 @@
 @code {
     Dictionary<string, bool> _health       = [];
     string                   _copyFeedback = "";
+    List<string>             _foundryLocalAvailableModels = [];
+    HashSet<string>          _foundryLocalSelectedModels = new(StringComparer.OrdinalIgnoreCase);
+    bool                     _foundryLocalModelsLoading = true;
+    string?                  _foundryLocalModelsError;
+    List<string>             _ollamaAvailableModels = [];
+    HashSet<string>          _ollamaSelectedModels = new(StringComparer.OrdinalIgnoreCase);
+    bool                     _ollamaModelsLoading = true;
+    string?                  _ollamaModelsError;
+    string                   _foundryDeploymentInput = "";
+    List<string>             _foundryDeploymentNames = [];
+
+    const string FoundryLocalUtilityModelAlias = "copilot-utility-small";
+    const string FoundryLocalChatCompletionsUrl = "http://localhost:5101/v1/chat/completions";
+    const string OllamaUtilityModelAlias = "copilot-utility-small";
+    const string OllamaFallbackModel = "llama3.1:8b";
+    const string OllamaChatCompletionsUrl = "http://localhost:5099/v1/chat/completions";
+    const string FoundryUtilityModelAlias = "copilot-utility-small";
+    const string FoundryFallbackDeployment = "YOUR_DEPLOYMENT_NAME";
+    const string FoundryChatCompletionsUrl = "http://localhost:5100/v1/chat/completions";
 
     protected override async Task OnInitializedAsync()
     {
-        await Task.WhenAll(ProxyConfig.All.Select(async p =>
-        {
+        var healthTasks = ProxyConfig.All.Select(async p =>
+            {
             try
             {
                 var c = HttpFactory.CreateClient(p.Name);
@@ -187,7 +350,12 @@
                 lock (_health) _health[p.Name] = r.IsSuccessStatusCode;
             }
             catch { lock (_health) _health[p.Name] = false; }
-        }));
+            })
+            .ToList();
+
+        healthTasks.Add(LoadFoundryLocalModelsAsync());
+        healthTasks.Add(LoadOllamaModelsAsync());
+        await Task.WhenAll(healthTasks);
     }
 
     static string GetConfig(ProxyConfig proxy)
@@ -271,4 +439,256 @@
 
         StateHasChanged();
     }
+    static int GetPort(string url) => new Uri(url).Port;
+
+    async Task LoadFoundryLocalModelsAsync()
+    {
+        _foundryLocalModelsLoading = true;
+        _foundryLocalModelsError = null;
+
+        var result = await Client.GetModelsAsync(ProxyConfig.FoundryLocal.Name);
+        if (!result.Ok)
+        {
+            _foundryLocalModelsError = result.Error ?? "Unknown error.";
+            _foundryLocalAvailableModels = ["phi-4-mini"];
+            _foundryLocalSelectedModels = new HashSet<string>(["phi-4-mini"], StringComparer.OrdinalIgnoreCase);
+            _foundryLocalModelsLoading = false;
+            return;
+        }
+
+        var modelInfos = result.ModelInfos ?? [];
+        _foundryLocalAvailableModels = modelInfos
+            .Select(m => m.Id)
+            .Where(m => !string.IsNullOrWhiteSpace(m))
+            .Where(m => !string.Equals(m, FoundryLocalUtilityModelAlias, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(m => m, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (_foundryLocalAvailableModels.Count == 0)
+            _foundryLocalAvailableModels = ["phi-4-mini"];
+
+        var loadedModels = modelInfos
+            .Where(m => m.Loaded && !string.Equals(m.Id, FoundryLocalUtilityModelAlias, StringComparison.OrdinalIgnoreCase))
+            .Select(m => m.Id)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var initialSelection = loadedModels.Where(m => _foundryLocalAvailableModels.Contains(m, StringComparer.OrdinalIgnoreCase)).ToList();
+        if (initialSelection.Count == 0)
+            initialSelection = [_foundryLocalAvailableModels.Contains("phi-4-mini", StringComparer.OrdinalIgnoreCase)
+                ? "phi-4-mini"
+                : _foundryLocalAvailableModels[0]];
+
+        _foundryLocalSelectedModels = new HashSet<string>(initialSelection, StringComparer.OrdinalIgnoreCase);
+        _foundryLocalModelsLoading = false;
+    }
+
+    void ToggleFoundryLocalModel(string alias, ChangeEventArgs e)
+    {
+        var isSelected = e.Value is bool b && b;
+        if (isSelected)
+            _foundryLocalSelectedModels.Add(alias);
+        else
+            _foundryLocalSelectedModels.Remove(alias);
+    }
+
+    async Task LoadOllamaModelsAsync()
+    {
+        _ollamaModelsLoading = true;
+        _ollamaModelsError = null;
+
+        var result = await Client.GetModelsAsync(ProxyConfig.Ollama.Name);
+        if (!result.Ok)
+        {
+            _ollamaModelsError = result.Error ?? "Unknown error.";
+            _ollamaAvailableModels = [OllamaFallbackModel];
+            _ollamaSelectedModels = new HashSet<string>([OllamaFallbackModel], StringComparer.OrdinalIgnoreCase);
+            _ollamaModelsLoading = false;
+            return;
+        }
+
+        var modelInfos = result.ModelInfos ?? [];
+        _ollamaAvailableModels = modelInfos
+            .Select(m => m.Id)
+            .Where(m => !string.IsNullOrWhiteSpace(m))
+            .Where(m => !string.Equals(m, OllamaUtilityModelAlias, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(m => m, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (_ollamaAvailableModels.Count == 0)
+            _ollamaAvailableModels = [OllamaFallbackModel];
+
+        var loadedModels = modelInfos
+            .Where(m => m.Loaded && !string.Equals(m.Id, OllamaUtilityModelAlias, StringComparison.OrdinalIgnoreCase))
+            .Select(m => m.Id)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var initialSelection = loadedModels.Where(m => _ollamaAvailableModels.Contains(m, StringComparer.OrdinalIgnoreCase)).ToList();
+        if (initialSelection.Count == 0)
+            initialSelection =
+            [
+                _ollamaAvailableModels.Contains(OllamaFallbackModel, StringComparer.OrdinalIgnoreCase)
+                    ? OllamaFallbackModel
+                    : _ollamaAvailableModels[0]
+            ];
+
+        _ollamaSelectedModels = new HashSet<string>(initialSelection, StringComparer.OrdinalIgnoreCase);
+        _ollamaModelsLoading = false;
+    }
+
+    void ToggleOllamaModel(string modelId, ChangeEventArgs e)
+    {
+        var isSelected = e.Value is bool b && b;
+        if (isSelected)
+            _ollamaSelectedModels.Add(modelId);
+        else
+            _ollamaSelectedModels.Remove(modelId);
+    }
+
+    void AddFoundryDeployment()
+    {
+        var deployment = _foundryDeploymentInput.Trim();
+        if (string.IsNullOrWhiteSpace(deployment))
+            return;
+        if (_foundryDeploymentNames.Contains(deployment, StringComparer.OrdinalIgnoreCase))
+        {
+            _foundryDeploymentInput = "";
+            return;
+        }
+        _foundryDeploymentNames.Add(deployment);
+        _foundryDeploymentInput = "";
+    }
+
+    void RemoveFoundryDeployment(string deployment)
+        => _foundryDeploymentNames.RemoveAll(d => string.Equals(d, deployment, StringComparison.OrdinalIgnoreCase));
+
+    string GetFoundryLocalGeneratedConfig()
+    {
+        var selectedModels = _foundryLocalSelectedModels
+            .Where(m => _foundryLocalAvailableModels.Contains(m, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+        if (selectedModels.Count == 0)
+            selectedModels = ["phi-4-mini"];
+
+        var models = selectedModels
+            .Select(alias => new VscodeModelEntry(
+                Id: alias,
+                Name: $"{ToTitle(alias)} (Foundry Local)",
+                Url: FoundryLocalChatCompletionsUrl,
+                ToolCalling: true,
+                MaxInputTokens: 128000,
+                MaxOutputTokens: 4096))
+            .ToList();
+
+        models.Add(new VscodeModelEntry(
+            Id: FoundryLocalUtilityModelAlias,
+            Name: "Foundry Local — utility",
+            Url: FoundryLocalChatCompletionsUrl,
+            ToolCalling: false,
+            MaxInputTokens: 128000,
+            MaxOutputTokens: 512));
+
+        var config = new VscodeProviderConfig(
+            Name: "FoundryLocalProxy",
+            Vendor: "customendpoint",
+            Models: models);
+
+        return JsonSerializer.Serialize(config, JsonOptions);
+    }
+
+    string GetOllamaGeneratedConfig()
+    {
+        var selectedModels = _ollamaSelectedModels
+            .Where(m => _ollamaAvailableModels.Contains(m, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+        if (selectedModels.Count == 0)
+        {
+            selectedModels =
+            [
+                _ollamaAvailableModels.Contains(OllamaFallbackModel, StringComparer.OrdinalIgnoreCase)
+                    ? OllamaFallbackModel
+                    : _ollamaAvailableModels[0]
+            ];
+        }
+
+        var models = selectedModels
+            .Select(modelId => new VscodeModelEntry(
+                Id: modelId,
+                Name: $"{modelId} (Ollama)",
+                Url: OllamaChatCompletionsUrl,
+                ToolCalling: true,
+                MaxInputTokens: 128000,
+                MaxOutputTokens: 4096))
+            .ToList();
+
+        models.Add(new VscodeModelEntry(
+            Id: OllamaUtilityModelAlias,
+            Name: "OllamaProxy — utility",
+            Url: OllamaChatCompletionsUrl,
+            ToolCalling: false,
+            MaxInputTokens: 128000,
+            MaxOutputTokens: 512));
+
+        var config = new VscodeProviderConfig(
+            Name: "OllamaProxy (Local)",
+            Vendor: "customendpoint",
+            Models: models);
+
+        return JsonSerializer.Serialize(config, JsonOptions);
+    }
+
+    string GetFoundryGeneratedConfig()
+    {
+        var deployments = _foundryDeploymentNames.Count > 0
+            ? _foundryDeploymentNames
+            : [FoundryFallbackDeployment];
+
+        var models = deployments
+            .Select(deployment => new VscodeModelEntry(
+                Id: deployment,
+                Name: $"{deployment} (Azure Foundry)",
+                Url: FoundryChatCompletionsUrl,
+                ToolCalling: true,
+                MaxInputTokens: 128000,
+                MaxOutputTokens: 4096))
+            .ToList();
+
+        models.Add(new VscodeModelEntry(
+            Id: FoundryUtilityModelAlias,
+            Name: "FoundryProxy — utility",
+            Url: FoundryChatCompletionsUrl,
+            ToolCalling: false,
+            MaxInputTokens: 128000,
+            MaxOutputTokens: 512));
+
+        var config = new VscodeProviderConfig(
+            Name: "FoundryProxy (Azure AI)",
+            Vendor: "customendpoint",
+            Models: models,
+            ApiKey: "YOUR_AZURE_API_KEY");
+
+        return JsonSerializer.Serialize(config, JsonOptions);
+    }
+
+    static string ToTitle(string alias)
+        => string.Join(' ', alias.Split('-', StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => s.Length > 1 ? char.ToUpperInvariant(s[0]) + s[1..] : s.ToUpperInvariant()));
+
+    static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true
+    };
+
+    sealed record VscodeProviderConfig(string Name, string Vendor, List<VscodeModelEntry> Models, string? ApiKey = null);
+    sealed record VscodeModelEntry(
+        string Id,
+        string Name,
+        string Url,
+        bool ToolCalling,
+        int MaxInputTokens,
+        int MaxOutputTokens);
 }
