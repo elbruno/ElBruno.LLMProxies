@@ -9,6 +9,12 @@
 
 `ElBruno.LLMProxies` is a standalone .NET 10 repo with three proxy services (Ollama, Foundry cloud, Foundry Local), an analytics API + web dashboard, and an Aspire AppHost that runs the full graph together.
 
+## Intro demo and live materials
+
+- Published GitHub Pages site: https://elbruno.github.io/ElBruno.LLMProxies/
+- 5-minute presentation deck (light theme): https://elbruno.github.io/ElBruno.LLMProxies/presentation/llmproxies-5min-light.html
+- Demo outline source: [docs/materials/5min-demo-light-theme.md](docs/materials/5min-demo-light-theme.md)
+
 ## Components
 
 | Component | Path | Default Port | Purpose |

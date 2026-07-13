@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElBruno.LLMProxies Docs</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #dbe5f1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #1d4ed8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(180deg, #f8fbff 0%, #eef4fb 100%);
+      color: var(--text);
+      padding: 32px 16px;
+    }
+
+    .container {
+      width: min(980px, 100%);
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      color: #0b3b78;
+    }
+
+    p {
+      color: var(--muted);
+      margin: 0 0 20px;
+      line-height: 1.5;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      background: #f8fbff;
+    }
+
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 1.1rem;
+      color: #0b3b78;
+    }
+
+    .card a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .card a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>ElBruno.LLMProxies — Docs & Demo Materials</h1>
+    <p>GitHub Pages entry point for documentation and the 5-minute demo deck.</p>
+
+    <section class="grid">
+      <article class="card">
+        <h2>5-minute demo (slides)</h2>
+        <a href="./presentation/llmproxies-5min-light.html">Open presentation deck</a>
+      </article>
+      <article class="card">
+        <h2>Demo outline (markdown)</h2>
+        <a href="./materials/5min-demo-light-theme.md">Open source outline</a>
+      </article>
+      <article class="card">
+        <h2>Architecture doc</h2>
+        <a href="./Architecture.md">Open Architecture.md</a>
+      </article>
+      <article class="card">
+        <h2>Runbook</h2>
+        <a href="./RunBook.md">Open RunBook.md</a>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
